@@ -1,4 +1,7 @@
-# BADGER Build Automation, Detection, Governance, Evaluation & Reporting
+# BADGER Build Automation, Detection, Governance, Evaluation & Reporting#
+
+<img width="622" height="401" alt="image" src="https://github.com/user-attachments/assets/6b577880-3758-487b-8b95-7997c190b8c8" />
+
 
 End-of-Year Project | 5IIR5 | SecDevOps
 
