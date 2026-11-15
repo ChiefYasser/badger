@@ -19,3 +19,6 @@ It also serves as an acronym for:
 - **R** — Reporting
 
 Together, these principles define the project's vision: building a security-driven pipeline that continuously identifies risks, enforces security practices, evaluates vulnerabilities, and delivers actionable reports throughout the development lifecycle.
+
+
+create a subdomain of my own personel domaine in cloudflare  : <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/e3e2e3ba-294f-447f-8949-55c7d73fff26" />
