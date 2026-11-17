@@ -11,23 +11,12 @@
       - opn_api_secret | length > 0
     fail_msg: "OPNSENSE_API_KEY et OPNSENSE_API_SECRET doivent etre definis dans l'environnement / must be set in the environment"
 
-- name: Instance WireGuard locale / Local WireGuard instance
-  ansibleguy.opnsense.wireguard_server:
-    firewall: "{{ opn_firewall }}"
-    api_key: "{{ opn_api_key }}"
-    api_secret: "{{ opn_api_secret }}"
-    ssl_verify: "{{ opn_ssl_verify }}"
-    name: "{{ opn_wg_local_name }}"
-    port: "{{ opn_wg_local_port }}"
-    allowed_ips: ["{{ opn_wg_local_tunnel_address }}"]
-    private_key: "{{ opn_wg_local_private_key }}"
-    public_key: "{{ opn_wg_local_public_key }}"
-    peers: "{{ [opn_wg_peer_name] if opn_wg_peer_public_key | length > 0 else [] }}"
-    enabled: true
-  no_log: true
-
-# FR : Le pair n'est cree qu'une fois la cle publique de gw-cloud connue (role wireguard_peer).
-# EN : The peer is only created once the gw-cloud public key is known (wireguard_peer role).
+# FR : Le pair est cree avant l'instance, car l'instance le referera par son nom. Sa cle publique est
+#      ecrite par le role wireguard_peer : au premier passage (avant gw-cloud) elle est absente, les
+#      taches du pair sont ignorees et l'instance est creee sans pair.
+# EN : The peer is created before the instance, because the instance references it by name. Its public
+#      key is written by the wireguard_peer role: on the first pass (before gw-cloud) it is missing, the
+#      peer tasks are skipped and the instance is created without a peer.
 - name: Pair gw-cloud / gw-cloud peer
   when: opn_wg_peer_public_key | length > 0
   ansibleguy.opnsense.wireguard_peer:
@@ -41,6 +30,21 @@
     port: 51820
     allowed_ips: "{{ opn_wg_peer_allowed_ips }}"
     keepalive: 25
+    enabled: true
+  no_log: true
+
+- name: Instance WireGuard locale / Local WireGuard instance
+  ansibleguy.opnsense.wireguard_server:
+    firewall: "{{ opn_firewall }}"
+    api_key: "{{ opn_api_key }}"
+    api_secret: "{{ opn_api_secret }}"
+    ssl_verify: "{{ opn_ssl_verify }}"
+    name: "{{ opn_wg_local_name }}"
+    port: "{{ opn_wg_local_port }}"
+    allowed_ips: ["{{ opn_wg_local_tunnel_address }}"]
+    private_key: "{{ opn_wg_local_private_key }}"
+    public_key: "{{ opn_wg_local_public_key }}"
+    peers: "{{ [opn_wg_peer_name] if opn_wg_peer_public_key | length > 0 else [] }}"
     enabled: true
   no_log: true
 

@@ -21,12 +21,17 @@ spec:
           annotations:
             summary: "Tunnel WireGuard sans poignee de main depuis plus de 3 min / no handshake for more than 3 min"
             description: "Pair {{ $labels.public_key }} sur {{ $labels.instance_name }} : dernier echange il y a {{ $value | humanizeDuration }}."
+        # FR : les metriques viennent du collecteur textfile de node_exporter sur gw-cloud : leur
+        #      absence signale soit la passerelle injoignable, soit le minuteur de collecte arrete.
+        # EN : metrics come from node_exporter's textfile collector on gw-cloud: their absence means
+        #      either the gateway is unreachable or the collection timer has stopped.
         - alert: WireGuardExporterDown
-          expr: up{job="wireguard"} == 0
+          expr: absent(wireguard_peers) == 1
           for: 3m
           labels: { severity: warning, site: cloud, controle: CTL-NET-04 }
           annotations:
-            summary: "Exporter WireGuard injoignable / WireGuard exporter unreachable"
+            summary: "Metriques WireGuard absentes / WireGuard metrics missing"
+            description: "Verifier gw-cloud : node_exporter, le minuteur badger-wireguard-metrics et le tunnel."
 
     - name: badger.nodes
       rules:

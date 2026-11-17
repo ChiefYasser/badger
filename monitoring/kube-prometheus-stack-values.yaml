@@ -116,10 +116,10 @@ prometheus:
         static_configs:
           - targets: ["10.10.10.1:9100"]
             labels: { site: onprem, zone: Z4, instance_name: fw-onprem, role: firewall }
-      - job_name: wireguard
-        static_configs:
-          - targets: ["10.20.2.1:9586"]
-            labels: { site: cloud, instance_name: gw-cloud, role: vpn }
+      # FR : les metriques WireGuard sont publiees par le collecteur textfile de node_exporter sur
+      #      gw-cloud (job nodes) : pas de service reseau supplementaire sur la passerelle.
+      # EN : WireGuard metrics are published through node_exporter's textfile collector on gw-cloud
+      #      (nodes job): no extra network service on the gateway.
       - job_name: pushgateway
         honor_labels: true
         static_configs:

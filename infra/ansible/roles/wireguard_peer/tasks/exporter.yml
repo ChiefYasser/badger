@@ -1,51 +1,103 @@
 ---
-# FR : Exporter Prometheus WireGuard sur gw-cloud (port 9586) : derniere poignee de main, octets,
-#      pairs. Alimente le tableau de bord « etat du tunnel » et l'alerte WireGuardHandshakeStale.
-# EN : WireGuard Prometheus exporter on gw-cloud (port 9586): latest handshake, bytes, peers. Feeds
-#      the "tunnel status" dashboard and the WireGuardHandshakeStale alert.
-# Source : https://github.com/MindFlavor/prometheus_wireguard_exporter
-- name: Telecharger l'exporter / Download the exporter
-  ansible.builtin.get_url:
-    url: "https://github.com/MindFlavor/prometheus_wireguard_exporter/releases/download/{{ wg_exporter_version }}/prometheus_wireguard_exporter-{{ wg_exporter_version }}-x86_64-unknown-linux-musl"
-    dest: /usr/local/bin/prometheus_wireguard_exporter
-    mode: "0755"
-  notify: redemarrer wireguard_exporter
-
-- name: Unite systemd (droit CAP_NET_ADMIN seul pour lire wg) / systemd unit (CAP_NET_ADMIN only to read wg)
+# FR : Metriques WireGuard sur gw-cloud, exposees par le collecteur « textfile » de node_exporter
+#      (port 9100) : derniere poignee de main, octets echanges, nombre de pairs. Elles alimentent le
+#      tableau de bord « etat du tunnel » et les alertes CTL-NET-04.
+#      Le projet n'utilise pas prometheus_wireguard_exporter : ses versions ne publient aucun binaire,
+#      la compilation depuis les sources imposerait Rust sur la passerelle. Un script de dix lignes
+#      lance par un minuteur systemd donne les memes metriques sans service reseau supplementaire ni
+#      capacite CAP_NET_ADMIN permanente.
+# EN : WireGuard metrics on gw-cloud, exposed through node_exporter's "textfile" collector (port 9100):
+#      latest handshake, bytes transferred, peer count. They feed the "tunnel status" dashboard and the
+#      CTL-NET-04 alerts. The project does not use prometheus_wireguard_exporter: its releases ship no
+#      binary and building from source would require Rust on the gateway. A ten-line script run by a
+#      systemd timer produces the same metrics with no extra network service and no permanent
+#      CAP_NET_ADMIN capability.
+# Source : https://github.com/prometheus/node_exporter#textfile-collector
+- name: Script de collecte des metriques WireGuard / WireGuard metrics collection script
   ansible.builtin.copy:
-    dest: /etc/systemd/system/wireguard_exporter.service
+    dest: /usr/local/bin/badger-wireguard-metrics
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      # FR : Ecrit les metriques WireGuard pour le collecteur textfile de node_exporter.
+      # EN : Writes WireGuard metrics for node_exporter's textfile collector.
+      set -eu
+      OUT=/var/lib/node_exporter/textfile/wireguard.prom
+      TMP="${OUT}.$$"
+      {
+        echo '# HELP wireguard_latest_handshake_seconds Horodatage de la derniere poignee de main / last handshake timestamp'
+        echo '# TYPE wireguard_latest_handshake_seconds gauge'
+        echo '# HELP wireguard_sent_bytes_total Octets envoyes au pair / bytes sent to the peer'
+        echo '# TYPE wireguard_sent_bytes_total counter'
+        echo '# HELP wireguard_received_bytes_total Octets recus du pair / bytes received from the peer'
+        echo '# TYPE wireguard_received_bytes_total counter'
+        echo '# HELP wireguard_peers Nombre de pairs configures / configured peer count'
+        echo '# TYPE wireguard_peers gauge'
+        for IFACE in $(wg show interfaces); do
+          PEERS=0
+          wg show "${IFACE}" dump | tail -n +2 | while IFS="$(printf '\t')" read -r KEY _PSK _ENDPOINT _IPS HANDSHAKE RX TX _KEEPALIVE; do
+            LBL="interface=\"${IFACE}\",public_key=\"${KEY}\",instance_name=\"{{ inventory_hostname }}\""
+            echo "wireguard_latest_handshake_seconds{${LBL}} ${HANDSHAKE}"
+            echo "wireguard_sent_bytes_total{${LBL}} ${TX}"
+            echo "wireguard_received_bytes_total{${LBL}} ${RX}"
+          done
+          PEERS=$(wg show "${IFACE}" dump | tail -n +2 | wc -l)
+          echo "wireguard_peers{interface=\"${IFACE}\",instance_name=\"{{ inventory_hostname }}\"} ${PEERS}"
+        done
+      } > "${TMP}"
+      mv "${TMP}" "${OUT}"
+
+- name: Unite systemd de collecte / systemd collection unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/badger-wireguard-metrics.service
     mode: "0644"
     content: |
       [Unit]
-      Description=Prometheus WireGuard exporter
+      Description=Metriques WireGuard pour node_exporter / WireGuard metrics for node_exporter
       After=wg-quick@{{ wg_interface }}.service
 
       [Service]
-      DynamicUser=yes
+      Type=oneshot
+      ExecStart=/usr/local/bin/badger-wireguard-metrics
       AmbientCapabilities=CAP_NET_ADMIN
       CapabilityBoundingSet=CAP_NET_ADMIN
-      ExecStart=/usr/local/bin/prometheus_wireguard_exporter -a -l 0.0.0.0 -p 9586 -n /etc/wireguard/{{ wg_interface }}.conf
-      Restart=on-failure
       NoNewPrivileges=yes
       ProtectSystem=strict
+      ReadWritePaths=/var/lib/node_exporter/textfile
       ProtectHome=yes
       PrivateTmp=yes
 
-      [Install]
-      WantedBy=multi-user.target
-  notify: redemarrer wireguard_exporter
+- name: Minuteur systemd (toutes les 30 s) / systemd timer (every 30 s)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/badger-wireguard-metrics.timer
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Collecte periodique des metriques WireGuard / periodic WireGuard metrics collection
 
-- name: Service actif / Service enabled
+      [Timer]
+      OnBootSec=30s
+      OnUnitActiveSec=30s
+      AccuracySec=5s
+
+      [Install]
+      WantedBy=timers.target
+
+- name: Dossier du collecteur textfile / Textfile collector folder
+  ansible.builtin.file:
+    path: /var/lib/node_exporter/textfile
+    state: directory
+    mode: "0755"
+
+- name: Minuteur actif / Timer enabled
   ansible.builtin.systemd:
-    name: wireguard_exporter
+    name: badger-wireguard-metrics.timer
     enabled: true
     state: started
     daemon_reload: true
 
-- name: "Pare-feu local : 9586 depuis le collecteur / Local firewall: 9586 from the collector"
-  community.general.ufw:
-    rule: allow
-    port: "9586"
-    proto: tcp
-    src: "{{ item }}"
-  loop: ["10.20.2.10/32", "10.42.0.0/16", "10.20.2.254/32"]
+- name: Premiere collecte immediate / Immediate first collection
+  ansible.builtin.systemd:
+    name: badger-wireguard-metrics.service
+    state: started
+  changed_when: true

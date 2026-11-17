@@ -490,3 +490,50 @@ Origin: /mnt/c/Users/oussa/PFA/PFA-5IIR-SecureIaC-LAGRINI-NMAR/infra/ansible/rol
 
 2026-11-17 03:02:50,909 p=2784 u=abdellah n=ansible INFO| PLAY RECAP *********************************************************************
 2026-11-17 03:02:50,909 p=2784 u=abdellah n=ansible INFO| fw-onprem                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+2026-11-17 14:34:12,888 p=1296 u=abdellah n=ansible INFO| PLAY [Pare-feu on-premise / On-premise firewall] *******************************
+2026-11-17 14:34:12,936 p=1296 u=abdellah n=ansible INFO| TASK [opnsense_rules : Verifier la presence des identifiants API / Check API credentials] ***
+2026-11-17 14:34:12,994 p=1296 u=abdellah n=ansible INFO| ok: [fw-onprem] => 
+    changed: false
+    msg: All assertions passed
+
+2026-11-17 14:34:13,026 p=1296 u=abdellah n=ansible INFO| TASK [opnsense_rules : Pair gw-cloud / gw-cloud peer] **************************
+2026-11-17 14:34:18,040 p=1296 u=abdellah n=ansible ERROR| [ERROR]: Task failed: Module failed: Got timeout calling 'POST => https://10.10.10.1/api/wireguard/client/search_client' (timed out)
+Origin: /mnt/c/Users/oussa/PFA/PFA-5IIR-SecureIaC-LAGRINI-NMAR/infra/ansible/roles/opnsense_rules/tasks/main.yml:20:3
+
+18 #      key is written by the wireguard_peer role: on the first pass (before gw-cloud) it is missing, the
+19 #      peer tasks are skipped and the instance is created without a peer.
+20 - name: Pair gw-cloud / gw-cloud peer
+     ^ column 3
+
+
+2026-11-17 14:34:18,041 p=1296 u=abdellah n=ansible INFO| fatal: [fw-onprem]: FAILED! => 
+    censored: 'the output has been hidden due to the fact that ''no_log: true'' was specified
+        for this result'
+    changed: false
+
+2026-11-17 14:34:18,048 p=1296 u=abdellah n=ansible INFO| PLAY RECAP *********************************************************************
+2026-11-17 14:34:18,048 p=1296 u=abdellah n=ansible INFO| fw-onprem                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+2026-11-17 14:34:19,477 p=1568 u=abdellah n=ansible WARNING| [WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+
+2026-11-17 14:34:19,478 p=1568 u=abdellah n=ansible INFO| [DEPRECATION WARNING]: ansible.builtin.apt_repository has been deprecated. Use deb822_repository instead. This feature will be removed from ansible-core version 2.25.
+Origin: /mnt/c/Users/oussa/PFA/PFA-5IIR-SecureIaC-LAGRINI-NMAR/infra/ansible/roles/alloy/tasks/main.yml:14:3
+
+12
+13 - name: Depot apt Grafana / Grafana apt repository
+14   ansible.builtin.apt_repository:
+     ^ column 3
+
+
+2026-11-17 14:34:20,169 p=1568 u=abdellah n=ansible INFO| PLAY [Configuration de base et durcissement CIS Level 1 / Baseline and CIS Level 1 hardening] ***
+2026-11-17 14:34:20,204 p=1568 u=abdellah n=ansible INFO| TASK [Gathering Facts] *********************************************************
+2026-11-17 14:34:23,197 p=1568 u=abdellah n=ansible ERROR| [ERROR]: Task failed: Data could not be sent to remote host "10.20.2.1". Make sure this host can be reached over ssh: ssh: connect to host 10.20.2.1 port 22: No route to host
+
+2026-11-17 14:34:23,199 p=1568 u=abdellah n=ansible INFO| fatal: [gw-cloud]: UNREACHABLE! => 
+    changed: false
+    msg: 'Task failed: Data could not be sent to remote host "10.20.2.1". Make sure this
+        host can be reached over ssh: ssh: connect to host 10.20.2.1 port 22: No route
+        to host'
+    unreachable: true
+
+2026-11-17 14:34:23,202 p=1568 u=abdellah n=ansible INFO| PLAY RECAP *********************************************************************
+2026-11-17 14:34:23,203 p=1568 u=abdellah n=ansible INFO| gw-cloud                   : ok=0    changed=0    unreachable=1    failed=0    skipped=0    rescued=0    ignored=0   
