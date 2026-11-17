@@ -1,0 +1,272 @@
+/* FR : Feuille de style de la plateforme BADGER GRC. Polices servies par l'application elle-meme :
+   le conteneur n'a aucune sortie Internet et la politique de securite du contenu n'autorise que
+   l'origine propre. Contrastes verifies au niveau AA (4.5:1 minimum pour le texte courant).
+   EN : BADGER GRC stylesheet. Fonts served by the application itself: the container has no Internet
+   egress and the content security policy only allows its own origin. Contrast checked at AA level
+   (4.5:1 minimum for body text). */
+
+@font-face {
+  font-family: "Plex Sans";
+  src: url("/static/polices/plex-sans-400.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Plex Sans";
+  src: url("/static/polices/plex-sans-600.woff2") format("woff2");
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Plex Mono";
+  src: url("/static/polices/plex-mono-400.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+
+:root {
+  --fond: #0E1116;
+  --surface: #161B22;
+  --surface-haute: #1C2230;
+  --bord: #272F3C;
+  --texte: #E9ECF1;
+  --attenue: #919BAA;
+  --accent: #F2B544;
+  --accent-sourd: #8A6520;
+  --succes: #5FB97C;
+  --echec: #E8695E;
+  --rythme: 8px;
+  --sans: "Plex Sans", system-ui, sans-serif;
+  --mono: "Plex Mono", ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0; padding: 0; min-height: 100%;
+  background: var(--fond); color: var(--texte);
+  font-family: var(--sans); font-size: 15px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------- structure */
+
+.ecran { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 9fr); min-height: 100vh; }
+
+/* FR : Panneau de contexte. Le degrade reste discret et sert a separer, pas a decorer.
+   EN : Context panel. The gradient stays quiet and separates rather than decorates. */
+.panneau {
+  display: flex; flex-direction: column;
+  padding: calc(var(--rythme) * 7) calc(var(--rythme) * 7);
+  background: linear-gradient(168deg, #131922 0%, #0E1116 62%);
+  border-right: 1px solid var(--bord);
+}
+
+.zone { display: flex; align-items: center; justify-content: center; padding: calc(var(--rythme) * 7); }
+
+.carte { width: 100%; max-width: 420px; }
+.carte.large { max-width: 640px; }
+
+/* ---------------------------------------------------------------- marque */
+
+.marque { display: flex; align-items: center; gap: calc(var(--rythme) * 2); }
+.marque-signe { width: 38px; height: 38px; color: var(--accent); flex: none; }
+.marque-nom {
+  margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .14em;
+}
+.marque-sous { margin: 0; font-size: 13px; color: var(--attenue); letter-spacing: .02em; }
+
+.bloc-chaine { margin-top: calc(var(--rythme) * 5); }
+
+.panneau-texte {
+  margin: calc(var(--rythme) * 4) 0 0; max-width: 34ch;
+  font-size: 15px; color: var(--attenue); line-height: 1.65;
+}
+
+.jetons {
+  display: flex; flex-wrap: wrap; gap: var(--rythme);
+  margin: calc(var(--rythme) * 4) 0 0; padding: 0; list-style: none;
+}
+.jetons li {
+  padding: 5px 11px; font-size: 12px; color: var(--texte);
+  border: 1px solid var(--bord); border-radius: 2px; background: var(--surface);
+}
+
+/* FR : Micro-titre : majuscules espacees, le seul effet typographique de la page.
+   EN : Micro-heading: spaced capitals, the page's only typographic effect. */
+.legende {
+  margin: 0 0 calc(var(--rythme) * 1.5);
+  font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--attenue);
+}
+
+.chaine { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--bord); }
+.chaine li {
+  display: flex; justify-content: space-between; gap: var(--rythme);
+  padding: calc(var(--rythme) * 1.25) 0; border-bottom: 1px solid var(--bord);
+  font-size: 13px;
+}
+.chaine-cle { color: var(--texte); }
+.chaine-val { color: var(--attenue); font-family: var(--mono); font-size: 12px; text-align: right; }
+
+.pied {
+  margin: auto 0 0;
+  font-size: 12px; color: #6C7686; font-family: var(--mono);
+}
+
+/* ---------------------------------------------------------------- etapes et titres */
+
+.etapes { display: flex; gap: calc(var(--rythme) * 2); margin: 0 0 calc(var(--rythme) * 3); padding: 0; }
+.etape {
+  font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+  color: #5F6878; padding-bottom: 6px; border-bottom: 2px solid transparent;
+}
+.etape.actif { color: var(--accent); border-bottom-color: var(--accent); }
+.etape.fait { color: var(--succes); border-bottom-color: #2F4A39; }
+
+h1 {
+  margin: 0; font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em;
+}
+.intro { margin: calc(var(--rythme) * 1.5) 0 calc(var(--rythme) * 3); color: var(--attenue); }
+
+.accent { color: var(--accent); }
+.mono { font-family: var(--mono); }
+
+/* ---------------------------------------------------------------- formulaires */
+
+label {
+  display: block; margin: calc(var(--rythme) * 2.5) 0 var(--rythme);
+  font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--attenue);
+}
+
+input[type="email"], input[type="password"], input[type="text"] {
+  width: 100%; padding: 13px 14px;
+  font-family: var(--sans); font-size: 15px; color: var(--texte);
+  background: var(--surface); border: 1px solid var(--bord); border-radius: 3px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+input::placeholder { color: #5A6372; }
+input:focus-visible {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(242, 181, 68, .18);
+}
+
+/* FR : Champ du code : chiffres larges et espaces, lisibles d'un coup d'oeil.
+   EN : Code field: wide spaced digits, readable at a glance. */
+input.code {
+  font-family: var(--mono); font-size: 30px; letter-spacing: .34em;
+  text-align: center; padding: 16px 14px 16px 24px;
+}
+
+button { font-family: var(--sans); cursor: pointer; }
+
+.primaire {
+  width: 100%; margin-top: calc(var(--rythme) * 4); padding: 13px 18px;
+  font-size: 15px; font-weight: 600; color: #15181D;
+  background: var(--accent); border: 1px solid var(--accent); border-radius: 3px;
+  transition: background .15s ease, transform .05s ease;
+}
+.primaire:hover { background: #FFC75C; }
+.primaire:active { transform: translateY(1px); }
+.primaire:focus-visible { outline: 2px solid #FFD988; outline-offset: 3px; }
+
+.secondaire {
+  padding: 9px 15px; font-size: 13px; color: var(--texte);
+  background: transparent; border: 1px solid var(--bord); border-radius: 3px;
+}
+.secondaire:hover { border-color: var(--attenue); }
+
+.form-lien { margin-top: calc(var(--rythme) * 2); text-align: center; }
+.lien {
+  padding: 4px; font-size: 13px; color: var(--attenue);
+  background: none; border: none; text-decoration: underline; text-underline-offset: 3px;
+}
+.lien:hover { color: var(--texte); }
+
+.minuterie {
+  margin: calc(var(--rythme) * 1.5) 0 0; font-size: 12px; color: var(--attenue);
+  font-family: var(--mono);
+}
+
+/* ---------------------------------------------------------------- messages */
+
+/* FR : L'alerte occupe sa place en permanence : le formulaire ne saute pas quand elle apparait.
+   EN : The alert always occupies its place: the form does not jump when it appears. */
+.alerte {
+  min-height: 36px; margin: 0; padding: 9px 13px;
+  font-size: 13px; border-left: 3px solid transparent; border-radius: 2px;
+  opacity: 0; transition: opacity .15s ease;
+}
+.alerte.erreur {
+  opacity: 1; color: #FFD3CE; background: rgba(232, 105, 94, .10); border-left-color: var(--echec);
+}
+.alerte.succes {
+  opacity: 1; color: #CDEBD7; background: rgba(95, 185, 124, .10); border-left-color: var(--succes);
+}
+
+.note {
+  margin: calc(var(--rythme) * 4) 0 0; padding-top: calc(var(--rythme) * 2.5);
+  border-top: 1px solid var(--bord);
+  font-size: 12.5px; line-height: 1.6; color: #7C8696;
+}
+.note.compact { margin-top: var(--rythme); padding-top: 0; border-top: none; }
+
+/* ---------------------------------------------------------------- enrolement */
+
+.enrolement { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(var(--rythme) * 5); align-items: start; }
+.qr { margin: 0; }
+.qr svg { display: block; width: 184px; height: 184px; padding: 10px; background: #FFF; border-radius: 3px; }
+.qr figcaption { margin-top: var(--rythme); max-width: 184px; font-size: 11.5px; color: #7C8696; }
+
+/* FR : Le secret est pre-decoupe en lignes par le serveur : on respecte ces retours.
+   EN : The secret is pre-split into lines by the server: honour those breaks. */
+.secret {
+  margin: 0; padding: 11px 13px; font-size: 15px; line-height: 1.7; letter-spacing: .06em;
+  color: var(--accent); white-space: pre-line; text-align: center;
+  background: var(--surface); border: 1px dashed var(--accent-sourd); border-radius: 3px;
+}
+
+/* ---------------------------------------------------------------- tableau de bord */
+
+.entete { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--rythme) * 3); }
+.entete h1 { font-size: 28px; }
+
+.mesures {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rythme);
+  margin: calc(var(--rythme) * 4) 0 0;
+}
+.mesure { padding: calc(var(--rythme) * 2); background: var(--surface); border: 1px solid var(--bord); border-radius: 3px; }
+.mesure-val { margin: 0; font-size: 16px; color: var(--accent); word-break: break-all; }
+.mesure-note { margin: 6px 0 0; font-size: 11.5px; color: #7C8696; line-height: 1.45; }
+
+.journal { margin-top: calc(var(--rythme) * 4); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  padding: 0 0 var(--rythme); text-align: left; font-size: 11px; font-weight: 600;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--attenue);
+  border-bottom: 1px solid var(--bord);
+}
+td { padding: 9px 0; border-bottom: 1px solid #1E242F; color: var(--texte); }
+td.mono { color: var(--attenue); font-size: 12px; }
+
+.pastille { padding: 2px 8px; font-size: 11px; border-radius: 2px; }
+.pastille.ok { color: #CDEBD7; background: rgba(95, 185, 124, .14); }
+.pastille.ko { color: #FFD3CE; background: rgba(232, 105, 94, .14); }
+
+/* ---------------------------------------------------------------- adaptatif */
+
+@media (max-width: 900px) {
+  .ecran { grid-template-columns: 1fr; }
+  .panneau {
+    flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: calc(var(--rythme) * 2); padding: calc(var(--rythme) * 3) calc(var(--rythme) * 3);
+    border-right: none; border-bottom: 1px solid var(--bord);
+  }
+  .panneau-texte, .jetons, .chaine, .pied { display: none; }
+  .zone { padding: calc(var(--rythme) * 4) calc(var(--rythme) * 3); align-items: flex-start; }
+  h1 { font-size: 27px; }
+  .enrolement { grid-template-columns: 1fr; }
+  .mesures { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

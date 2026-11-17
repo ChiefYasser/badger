@@ -1,0 +1,42 @@
+<!-- FR : Enrolement du second facteur a la premiere connexion. Le secret est genere sur le serveur,
+     affiche une seule fois, et n'est jamais renvoye ensuite.
+     EN : Second factor enrolment at first sign-in. The secret is generated on the server, shown once,
+     and never returned afterwards. -->
+<div class="carte large">
+
+  <p class="etapes"><span class="etape fait">1 &middot; Identifiants</span><span class="etape actif">2 &middot; Enrolement</span></p>
+
+  <h1>Activer le second facteur</h1>
+  <p class="intro">Premiere connexion pour <span class="mono accent">{{courriel}}</span>.
+    Scannez le code, puis confirmez avec le chiffre affiche par votre application.</p>
+
+  <p class="alerte {{classe}}">{{message}}</p>
+
+  <div class="enrolement">
+    <figure class="qr">
+      {{brut_qr}}
+      <figcaption>Google Authenticator, Aegis, FreeOTP</figcaption>
+    </figure>
+
+    <div class="enrolement-detail">
+      <p class="legende">Saisie manuelle</p>
+      <p class="secret mono">{{secret}}</p>
+      <p class="note compact">Algorithme SHA-1, six chiffres, periode de trente secondes.</p>
+
+      <form method="post" action="/enrolement" novalidate>
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <label for="code">Code de confirmation</label>
+        <input type="text" id="code" name="code" required autofocus inputmode="numeric"
+               pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"
+               class="code" data-code placeholder="000000" spellcheck="false">
+        <button type="submit" class="primaire">Activer et continuer</button>
+      </form>
+    </div>
+  </div>
+
+  <p class="note">
+    Ce secret ne sera plus affiche. Conservez les acces a votre application d'authentification :
+    sans elle, seul un administrateur peut reinitialiser le second facteur.
+  </p>
+
+</div>

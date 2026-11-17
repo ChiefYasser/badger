@@ -1,0 +1,49 @@
+<!-- FR : Page protegee. Elle rend visible ce que la chaine garantit : le compte PostgreSQL du bail
+     Vault en cours, l'age du bail et les derniers evenements d'authentification.
+     EN : Protected page. It makes visible what the chain guarantees: the PostgreSQL account of the
+     current Vault lease, the lease age and the latest authentication events. -->
+<div class="carte large">
+
+  <header class="entete">
+    <div>
+      <h1>Bonjour {{nom}}</h1>
+      <p class="intro">Session ouverte avec deux facteurs. Role <span class="accent">{{role}}</span>.</p>
+    </div>
+    <form method="post" action="/deconnexion">
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <button type="submit" class="secondaire">Fermer la session</button>
+    </form>
+  </header>
+
+  <div class="mesures">
+    <div class="mesure">
+      <p class="legende">Compte PostgreSQL</p>
+      <p class="mesure-val mono">{{compte_sql}}</p>
+      <p class="mesure-note">Emis par Vault, renouvele chaque heure</p>
+    </div>
+    <div class="mesure">
+      <p class="legende">Age du bail</p>
+      <p class="mesure-val">{{bail}}</p>
+      <p class="mesure-note">Aucun secret statique dans l'image</p>
+    </div>
+    <div class="mesure">
+      <p class="legende">Instance</p>
+      <p class="mesure-val mono">{{instance}}</p>
+      <p class="mesure-note">Conteneur non privilegie, racine en lecture seule</p>
+    </div>
+  </div>
+
+  <section class="journal">
+    <p class="legende">Journal d'authentification</p>
+    <table>
+      <thead><tr><th>Horodatage</th><th>Evenement</th><th>Resultat</th></tr></thead>
+      <tbody>{{brut_evenements}}</tbody>
+    </table>
+  </section>
+
+  <p class="note">
+    Les modules d'evaluation des referentiels et le registre des risques se branchent ici.
+    Cette page montre l'etat de la chaine d'authentification qui les protege.
+  </p>
+
+</div>

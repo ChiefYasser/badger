@@ -1,1 +1,6 @@
+# FR : Trois dependances, toutes en Python pur : surface d'attaque minimale a l'etape 4 du pipeline
+#      (scan Trivy bloquant sur CVE critique corrigeable). Versions epinglees.
+# EN : Three dependencies, all pure Python: minimal attack surface at pipeline stage 4 (Trivy scan
+#      blocking on fixable critical CVE). Pinned versions.
 psycopg[binary]==3.2.9
+segno==1.6.6

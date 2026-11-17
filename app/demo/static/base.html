@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- FR : Coque commune : panneau de contexte a gauche, zone de travail a droite. Aucun script ni
+     style en ligne, la politique de securite du contenu les interdit.
+     EN : Shared shell: context panel on the left, working area on the right. No inline script or
+     style, the content security policy forbids them. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{titre}} &middot; BADGER GRC</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/marque.svg" type="image/svg+xml">
+</head>
+<body>
+<main class="ecran">
+
+  <aside class="panneau">
+    <div class="panneau-haut">
+      <div class="marque">
+        <svg class="marque-signe" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 2 4 7v9c0 7 5 12.4 12 14 7-1.6 12-7 12-14V7Z" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M16 7v18" stroke="currentColor" stroke-width="2.5"/>
+          <path d="M11 10v12M21 10v12" stroke="currentColor" stroke-width="1.2" opacity=".55"/>
+        </svg>
+        <div>
+          <p class="marque-nom">BADGER</p>
+          <p class="marque-sous">Plateforme GRC</p>
+        </div>
+      </div>
+
+      <p class="panneau-texte">
+        Audits, evaluation de la conformite et registre des risques, relies aux preuves
+        signees produites par la chaine de deploiement.
+      </p>
+
+      <ul class="jetons" aria-label="Referentiels couverts">
+        <li>ISO/IEC 27001</li>
+        <li>NIST CSF</li>
+        <li>CIS Benchmarks</li>
+        <li>EBIOS RM</li>
+      </ul>
+
+      <div class="bloc-chaine">
+        <p class="legende">Chaine d'authentification</p>
+        <ul class="chaine">
+          <li><span class="chaine-cle">Mot de passe</span><span class="chaine-val">scrypt, sel unique</span></li>
+          <li><span class="chaine-cle">Second facteur</span><span class="chaine-val">TOTP, RFC 6238</span></li>
+          <li><span class="chaine-cle">Session</span><span class="chaine-val">serveur, empreinte SHA-256</span></li>
+          <li><span class="chaine-cle">Journal</span><span class="chaine-val">chaque evenement trace</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="pied">Environnement {{environnement}} &middot; version {{version}}</p>
+  </aside>
+
+  <section class="zone">
+    {{contenu}}
+  </section>
+
+</main>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

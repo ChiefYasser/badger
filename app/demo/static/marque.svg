@@ -1,0 +1,9 @@
+<!-- FR : Signe de la plateforme : un ecu barre d'une raie, en reference au blaireau (badger).
+     EN : Platform mark: a shield with a stripe, referring to the badger. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#0E1116"/>
+  <path d="M16 5 7 8.8v6.8c0 5.3 3.8 9.4 9 10.6 5.2-1.2 9-5.3 9-10.6V8.8Z"
+        fill="none" stroke="#F2B544" stroke-width="2"/>
+  <path d="M16 9v13" stroke="#F2B544" stroke-width="2.4"/>
+  <path d="M12.3 11v9M19.7 11v9" stroke="#F2B544" stroke-width="1.1" opacity=".5"/>
+</svg>
