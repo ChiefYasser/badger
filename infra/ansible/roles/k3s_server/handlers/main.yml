@@ -1,6 +1,0 @@
----
-- name: redemarrer k3s
-  ansible.builtin.service:
-    name: k3s
-    state: restarted
-  failed_when: false

@@ -1,8 +1,0 @@
-{
-  "environnement": "lab",
-  "horodatage": "20261115T204805Z",
-  "commit": "94d18f9550e13b3a42a57df4afba17f59a021def",
-  "total": 11,
-  "echecs": 0,
-  "tests": [{"test":"vpc_present","controle":"CTL-NET-02","statut":"OK","detail":"vpc-15b96af1"},{"test":"flow_logs_actifs","controle":"CTL-LOG-01","statut":"OK","detail":"1 journal(aux) de flux ALL"},{"test":"sg_admin_fermes","controle":"CTL-NET-01","statut":"OK","detail":"aucune regle d'administration ouverte a Internet"},{"test":"bucket_prive_logs","controle":"CTL-NET-02","statut":"OK","detail":"badger-lab-logs"},{"test":"bucket_chiffre_logs","controle":"CTL-CRY-01","statut":"OK","detail":"badger-lab-logs aws:kms"},{"test":"bucket_prive_evidence","controle":"CTL-NET-02","statut":"OK","detail":"badger-lab-evidence"},{"test":"bucket_chiffre_evidence","controle":"CTL-CRY-01","statut":"OK","detail":"badger-lab-evidence aws:kms"},{"test":"preuves_verrouillees","controle":"CTL-GOV-02","statut":"OK","detail":"object lock actif"},{"test":"imdsv2","controle":"CTL-HRD-02","statut":"OK","detail":"1 instance(s) en IMDSv2"},{"test":"instances_privees","controle":"CTL-NET-02","statut":"OK","detail":"aucune IP publique"},{"test":"app_demo_prete","controle":"CTL-K8S-02","statut":"OK","detail":"1 replica(s) prete(s)"}]
-}

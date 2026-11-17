@@ -1,87 +1,39 @@
-# FR : Secrets, rien de tout cela ne doit jamais etre versionne.
-# EN : Secrets, none of this may ever be committed.
-*.pem
-*.key
-*.p12
-*.pfx
-*.env
-.env*
-!.env.example
-*.tfvars
-!*.auto.tfvars.example
-vault-init.json
-unseal-keys*
-*.token
-*credentials*
-!**/credentials.example*
-id_rsa*
-id_ed25519*
-wg-private*
-*.conf.secret
+# FR : Branche de l'application web. Rien de genere, rien de secret.
+# EN : Web application branch. Nothing generated, nothing secret.
 
-# FR : Terraform (etat, plans, caches) / EN : Terraform (state, plans, caches)
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-tfplan.binary
-tfplan.json
-crash.log
-crash.*.log
-override.tf
-override.tf.json
-*_override.tf
-*_override.tf.json
-.terraformrc
-terraform.rc
-
-# FR : Ansible / EN : Ansible
-*.retry
-.ansible/
-infra/ansible/collections/ansible_collections/
-tests/resultats/ansible/ansible.log
-infra/ansible/roles/external/
-
-# FR : Kubernetes et Helm / EN : Kubernetes and Helm
-kubeconfig*
-!kubeconfig.example
-charts/*.tgz
-
-# FR : Python / EN : Python
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
 
-# FR : Node / EN : Node
-node_modules/
+# FR : Identifiants et secrets : ils viennent de Vault ou de l'environnement, jamais du depot.
+# EN : Credentials and secrets: they come from Vault or the environment, never from the repository.
+*.env
+.env*
+db.json
+vault/
+secrets/
+*.pem
+*.key
 
-# FR : Machines virtuelles, jamais dans Git / EN : Virtual machines, never in Git
-*.vmdk
-*.vmx
-*.vmxf
-*.vmsd
-*.vmsn
-*.nvram
-*.iso
-*.ova
-*.qcow2
-infra/vm/build/
+# FR : vestiges de la branche lagrini. Les deux branches partagent le meme arbre de travail :
+#      les dossiers de la chaine DevSecOps restent sur le disque apres un changement de branche et
+#      n'ont rien a faire ici.
+# EN : leftovers from the lagrini branch. Both branches share one working tree: the DevSecOps chain
+#      folders stay on disk after a branch switch and have no place here.
+/infra/
+/scripts/
+/governance/
+/monitoring/
+/pipeline/
+/policies/
+/tests/
+/.github/
 
-# FR : Fichiers temporaires et volumineux / EN : Temporary and large files
-tests/resultats/tmp/
-*.log
-!tests/resultats/**/*.log
-.cache/
-tmp/
-.DS_Store
-Thumbs.db
-
-# FR : IDE / EN : IDE
-.vscode/
+# Outils et systeme
 .idea/
-*.swp
-/.build/
+.vscode/
+*.log
+Thumbs.db
+.DS_Store

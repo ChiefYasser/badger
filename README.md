@@ -1,156 +1,151 @@
-# BADGER : Build, Automation, Detection, Governance, Evaluation & Reporting
+# BADGER GRC, application web
 
-Projet de Fin d'Annee, 5IIR, option Cybersecurite et Infrastructure Reseaux, EMSI, 2026/2027.
+Plateforme de gouvernance, risque et conformite : audits, evaluation de la conformite aux
+referentiels et registre des risques, relies aux preuves signees produites par la chaine de
+deploiement du projet.
 
-| | |
-|---|---|
-| Sujet | Conception et mise en oeuvre d'une chaine DevSecOps « Policy-as-Code » pour le deploiement securise et la supervision automatisee d'une infrastructure hybride (cloud public et on-premise) |
-| Acronyme du sujet | SecureIaC Pipeline |
-| Nom du projet | BADGER |
-| Binome | Mohamed Abdellah LAGRINI, Yasser NMAR |
-| Encadrante academique | Pr. Hafssa NACIRI |
-| Periode | du 2 novembre au 27 decembre 2026 (semaine 1 : du 16 au 22 novembre 2026) |
+Cette branche ne contient que l'application web, son architecture et sa conception. La chaine
+DevSecOps (Terraform, Ansible, politiques, pipeline, supervision) vit sur la branche `lagrini`.
 
-## 1. Pourquoi BADGER
+Projet de Fin d'Annee 5IIR, EMSI 2026/2027. Mohamed Abdellah LAGRINI et Yasser NMAR,
+encadrante Pr. Hafssa NACIRI.
 
-Inspire du ratel (honey badger), BADGER represente la tenacite et la resilience face aux menaces.
-L'acronyme resume la vision du projet :
+## Etat actuel
 
-- **B**uild : construire l'infrastructure uniquement depuis du code (Terraform, Ansible).
-- **A**utomation : aucune etape manuelle hors de l'approbation de production.
-- **D**etection : secrets, mauvaises configurations, vulnerabilites, derive, anomalies.
-- **G**overnance : chaque controle technique est relie a une exigence (ISO/IEC 27001:2022, CIS, DNSSI, loi 05-20).
-- **E**valuation : chaque politique est testee, chaque scenario est mesure.
-- **R**eporting : preuves horodatees, tableaux de bord, rapports d'audit.
+L'authentification a deux facteurs est realisee et testee. Les modules d'evaluation des
+referentiels et le registre des risques restent a construire : ils se brancheront derriere cette
+authentification.
 
-## 2. Contexte et problematique
+## Connexion
 
-Une societe de services financiers de Casablanca exploite un SI hybride : le coeur bancaire reste dans son
-centre de donnees, les nouvelles applications client sont deployees dans le cloud public. L'infrastructure
-est decrite en Terraform et configuree par Ansible, mais trois incidents ont echappe a tout controle
-automatique : un port SSH ouvert a Internet, une cle d'acces cloud commitee en clair, une regle de pare-feu
-modifiee a la main puis oubliee. La loi n° 05-20 et les directives de la DGSSI exigent de demontrer la
-maitrise et la tracabilite des configurations.
+![Page de connexion](docs/captures/app-01-connexion.png)
 
-Question posee : comment integrer la securite des l'ecriture du code d'infrastructure, bloquer
-automatiquement tout deploiement non conforme, gerer les secrets sans jamais les exposer, puis detecter en
-continu la derive de configuration et les anomalies, de maniere reproductible et auditable ?
+Le panneau de gauche porte le contexte permanent, la colonne de droite porte l'action. Le message
+d'erreur est volontairement identique pour un compte inconnu et un mot de passe faux, afin de ne
+jamais reveler l'existence d'un compte.
 
-## 3. Reponse BADGER en une image
+## Enrolement du second facteur
 
-![Architecture globale BADGER](docs/architecture/badger-architecture.png)
+![Enrolement du second facteur](docs/captures/app-03-enrolement.png)
 
-Le pipeline en sept etapes : `docs/architecture/badger-pipeline.png`. Les choix techniques detailles et
-leur justification se trouvent dans `docs/architecture/README.md`, le guide pour debutant dans
-`docs/guide-debutant.md`, la note de cadrage dans `docs/rapport/`.
+A la premiere connexion, le serveur genere un secret de 160 bits, l'affiche une seule fois sous
+forme de QR code et de texte, et exige un premier code valide avant d'activer le second facteur.
+Le QR est produit dans l'application : le conteneur n'a aucune sortie Internet.
 
-| Composant | Ou | Semaine |
+## Verification et session
+
+![Verification du second facteur](docs/captures/app-04-second-facteur.png)
+
+![Tableau de bord](docs/captures/app-05-tableau-de-bord.png)
+
+Le tableau de bord rend visible ce que la chaine garantit : le compte PostgreSQL du bail Vault en
+cours, l'age de ce bail et le journal d'authentification.
+
+## Architecture
+
+![Chaine d'authentification](docs/architecture-authentification.png)
+
+Le schema est genere par `docs/schema-authentification.py` : le contenu technique est declare en
+tete du script, la mise en forme vit dans des constantes separees, et le PNG est rendu depuis le
+SVG. Modifier une etape ne demande pas de redessiner la figure.
+
+## Mesures de securite
+
+| Mesure | Mise en oeuvre | Reference |
 |---|---|---|
-| Terraform : modules `encryption`, `network`, `security`, `compute`, `serverless`, `vmware_vm` ; environnements `lab`, `prod`, `vmware` | `infra/terraform/` | 1 a 5 |
-| Ansible : `base`, `cis_level1`, `postgresql`, `app_server`, `wireguard_peer`, `k3s_server`, `node_exporter`, `alloy`, `opnsense_rules` ; mesure Lynis | `infra/ansible/` | 2 a 4 |
-| Pipeline : `ci.yml` (etapes 1 a 5, assistance IA), `deploy.yml` (6 et 7, Vault OIDC, preuves), `drift.yml` (derive toutes les 10 min) | `.github/workflows/`, `pipeline/` | 1 a 5 |
-| Politiques : 11 Rego (Conftest) et 3 Kyverno (CEL), toutes testees et reliees a un controle | `policies/` | 2 et 3 |
-| Vault : OIDC GitHub, identifiants PostgreSQL dynamiques, injection dans les pods, rotation | `infra/vault/` | 4 |
-| Supervision : Prometheus, Loki, Alloy, Grafana (5 tableaux de bord), Alertmanager (12 alertes) | `monitoring/` | 4 |
-| Serverless : `drift-detector`, `evidence-collector`, `alert-enricher` (Lambda, EventBridge, SNS) | `infra/terraform/modules/serverless/` | 5 |
-| Gouvernance : 21 controles, 11 risques, matrices et inventaire generes, preuves signees | `governance/` | 1 a 5 |
-| Scenarios de validation S1 a S5 et rapport genere | `tests/scenarios/`, `tests/resultats/` | 5 et 6 |
+| Mots de passe | scrypt, N=2^14, r=8, p=2, sel unique de 16 octets, verification a temps constant | RFC 7914, OWASP |
+| Second facteur | TOTP, SHA-1, six chiffres, fenetre de 30 s, tolerance d'un pas | RFC 6238 |
+| Anti-rejeu | le pas consomme est enregistre, un code deja utilise est refuse | RFC 6238 section 5.2 |
+| Sessions | cote serveur, la base ne stocke que l'empreinte SHA-256 du jeton | |
+| Cookie | HttpOnly, SameSite=Strict, Secure derriere TLS, duree d'une heure | |
+| Ticket intermediaire | apres le mot de passe, une session `mfa_attente` de cinq minutes ne donne acces qu'a la verification | |
+| Anti-CSRF | jeton par session, compare a temps constant, session detruite si absent | |
+| Verrouillage | cinq echecs consecutifs, quinze minutes de blocage | CIS Controls 5.2 |
+| Enumeration | message unique et calcul factice pour egaliser les temps de reponse | |
+| Journal | chaque evenement d'authentification en base et sur la sortie standard | |
+| En-tetes | CSP sans `unsafe-inline`, HSTS, X-Frame-Options, Referrer-Policy, Permissions-Policy | |
+| Injection SQL | requetes parametrees exclusivement | |
+| Secrets | aucun identifiant dans l'image ni dans les manifestes, tout vient de Vault | |
 
-## 4. Prerequis
+## Dependances
 
-Poste de developpement et runner auto-heberge (Windows 11 avec WSL2 Ubuntu 24.04, ou Linux) :
+Trois seulement, toutes en Python pur, pour garder une surface d'attaque minimale au scan
+d'images du pipeline :
 
-| Outil | Role | Installation |
+| Paquet | Role | Licence |
 |---|---|---|
-| Docker Desktop ou Docker Engine | Floci, k3d, Vault, supervision | https://docs.docker.com |
-| VMware Workstation Pro (gratuit) | VMs du site on-premise et noeud k3s cloud | https://support.broadcom.com |
-| Ollama | Modele de langage local pour l'assistance aux analyses | https://ollama.com |
-| Outillage CLI | Terraform, tflint, Conftest, OPA, Checkov, Trivy, Syft, Gitleaks, Helm, k3d, Vault, cosign, Kyverno CLI, Ansible | `bash scripts/setup/install-tools.sh` (sans root, dans `~/.local/bin`) |
+| `psycopg[binary]` | acces PostgreSQL | LGPL |
+| `segno` | QR code d'enrolement | BSD |
+| IBM Plex Sans et Mono | polices servies localement | SIL Open Font License |
 
-Aucun service payant n'est utilise. Aucune carte bancaire n'est necessaire.
+La cryptographie, le serveur HTTP et le TOTP utilisent la bibliotheque standard. Aucun composant
+cryptographique tiers n'est a surveiller.
 
-## 5. Deploiement rapide
+## Essai local
 
-```bash
-# 1. Outillage (une seule fois)
-bash scripts/setup/install-tools.sh
-
-# 2. Emulateur cloud + backend d'etat Terraform
-bash scripts/setup/floci-up.sh
-
-# 3. Environnement de laboratoire (cloud emule)
-make plan ENV=lab
-make apply ENV=lab
-```
-
-Deploiement complet depuis un poste vierge par une seule commande (indicateur de reproductibilite) :
+PostgreSQL en conteneur, puis l'application construite avec son vrai Dockerfile :
 
 ```bash
-make bootstrap        # outillage, emulateur, tests des politiques, lab, k3d + Kyverno + application, serverless, preuves
-make scenarios        # les cinq scenarios de non-conformite et leur rapport
-make help             # toutes les cibles
+docker network create badger-net
+docker run -d --name badger-pg --network badger-net \
+  -e POSTGRES_PASSWORD=essai -e POSTGRES_DB=badger -e POSTGRES_USER=badger_admin \
+  postgres:16-alpine
+docker exec badger-pg psql -U badger_admin -d badger -c "CREATE ROLE badger_app;"
+
+mkdir -p /tmp/badger-vault
+echo '{"username": "badger_admin", "password": "essai"}' > /tmp/badger-vault/db.json
+
+docker build -t badger-grc:essai app/
+docker run -d --name badger-grc --network badger-net -p 8099:8080 \
+  --read-only --tmpfs /tmp:size=16m --user 10001 --cap-drop ALL \
+  -v /tmp/badger-vault/db.json:/vault/secrets/db.json:ro \
+  -e DB_HOST=badger-pg -e COOKIE_SECURE=0 \
+  -e BADGER_ADMIN_EMAIL=vous@exemple.ma \
+  -e BADGER_ADMIN_NAME="Votre Nom" \
+  -e BADGER_ADMIN_PASSWORD='choisissez-un-mot-de-passe-long' \
+  badger-grc:essai
 ```
 
-Les parties qui exigent des machines virtuelles (OPNsense, VMs Linux, k3s-cloud, Vault, supervision)
-suivent `docs/suivi/actions-utilisateur.md` et les checklists hebdomadaires.
+Puis ouvrir `http://localhost:8099`. Le mot de passe d'amorcage vient de l'environnement : il n'y a
+aucun compte par defaut dans le code.
 
-### Runner auto-heberge (zone CI/CD)
+Le schema d'architecture se regenere avec `python3 docs/schema-authentification.py`.
 
-Les etapes 5 a 7 du pipeline s'executent sur un runner dedie dans WSL2, qui seul atteint le laboratoire :
+## Variables d'environnement
 
-```bash
-bash scripts/setup/runner-up.sh     # telechargement, enregistrement (jeton ephemere via gh), demarrage
-tail -f ~/actions-runner/runner.log # journal
-```
+| Variable | Defaut | Role |
+|---|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | `127.0.0.1`, `5432`, `badger` | base PostgreSQL |
+| `DB_CREDS_FILE` | `/vault/secrets/db.json` | fichier d'identifiants injecte par Vault |
+| `DB_SHARED_ROLE` | `badger_app` | role proprietaire du schema, partage entre les baux |
+| `COOKIE_SECURE` | `1` | mettre a `0` pour un essai local en HTTP |
+| `BADGER_ENV`, `BADGER_VERSION` | `lab`, `2.0` | affiches dans le pied du panneau |
+| `BADGER_ADMIN_EMAIL`, `_NAME`, `_PASSWORD` | vide | compte cree au premier demarrage si fourni |
 
-Le runner porte les etiquettes `self-hosted, linux, badger-lab`. Il doit etre relance apres un
-redemarrage du poste (meme commande, idempotente).
-
-### Publication hebdomadaire
-
-Chaque semaine est developpee sur une branche `week-0N`, puis publiee par pull request :
-
-```bash
-bash scripts/semaine/publier.sh 2   # pousse week-02 et ouvre la PR « Semaine 02 » avec le compte rendu
-```
-
-## 6. Structure du depot
+## Structure
 
 ```
-.
-├── README.md
-├── .github/workflows/      # definition complete du pipeline CI/CD
-├── app/demo/               # application de demonstration conteneurisee
-├── docs/
-│   ├── architecture/       # schemas (.drawio + .png), plan d'adressage, zones de confiance
-│   ├── suivi/              # comptes rendus semaine-01.md a semaine-06.md
-│   └── rapport/            # rapport final, support de soutenance, annexes (dont usage de l'IA)
-├── infra/
-│   ├── terraform/          # modules (network, security, compute, cluster, serverless) et environnements
-│   ├── ansible/            # roles de configuration et de durcissement CIS Level 1
-│   ├── network/            # configuration exportee du pare-feu OPNsense et du VPN WireGuard
-│   └── vault/              # politiques, methodes d'authentification, moteurs de secrets
-├── pipeline/               # scripts appeles par les workflows, documentation du pipeline
-├── policies/               # catalogue des politiques Rego et leurs tests
-├── governance/             # catalogue des controles, registre des risques, matrices generees
-├── monitoring/             # tableaux de bord Grafana, regles d'alerte
-├── scripts/                # outillage (setup, grc, scenarios)
-└── tests/
-    ├── scenarios/          # les 5 scenarios de non-conformite
-    └── resultats/          # rapports SARIF et JSON, SBOM, scores CIS avant et apres
+app/
+  app.py          routes, rendu des pages, en-tetes de securite
+  auth.py         scrypt, TOTP, jetons, verrouillage
+  db.py           schema et acces PostgreSQL, requetes parametrees
+  static/         gabarits HTML, feuille de style, script, polices
+  k8s/            manifestes de deploiement
+docs/
+  schema-authentification.py   generateur du schema
+  captures/                    captures des pages
 ```
 
-## 7. Regles de travail du binome
+## Integration dans la chaine
 
-- Branche `main` protegee : aucune ecriture directe, revue obligatoire par l'autre membre.
-- Un commit significatif par membre et par semaine au minimum, sous son propre compte.
-- Compte rendu hebdomadaire dans `docs/suivi/semaine-XX.md` avant le dimanche 18h00 (heure du Maroc).
-- Aucun secret dans l'historique : hook `pre-commit` avec Gitleaks, puis Gitleaks dans le pipeline.
-- Toute source externe est citee dans le code et dans `docs/rapport/references.md`.
-- L'usage d'assistants d'IA est consigne dans `docs/rapport/annexe-ia.md`.
-- Toute technique offensive est executee uniquement dans le laboratoire isole du binome.
+Pour deployer cette application depuis le pipeline de la branche `lagrini`, trois references de
+chemin doivent pointer vers `app/` au lieu de `app/demo/` : le contexte de construction dans
+`.github/workflows/ci.yml`, la cible `k8s-test` du `Makefile` et `scripts/setup/k3d-up.sh`.
+La limite memoire du deploiement doit aussi passer de 128 Mio a 256 Mio, le calcul scrypt
+demandant environ 16 Mio par connexion simultanee.
 
-## 8. Captures d'ecran
+## Suite
 
-Les captures des tableaux de bord, du pipeline et des scenarios sont ajoutees dans `docs/architecture/captures/`
-au fur et a mesure des semaines.
+Evaluation des exigences par referentiel, registre des risques avec matrice avant et apres
+traitement, liaison d'une evaluation au lot de preuves signe qui la justifie, puis assistance par
+modele local pour rediger les axes d'amelioration.
