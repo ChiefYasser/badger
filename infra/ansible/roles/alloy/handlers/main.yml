@@ -1,0 +1,5 @@
+---
+- name: redemarrer alloy
+  ansible.builtin.systemd:
+    name: alloy
+    state: restarted

@@ -1,0 +1,21 @@
+# FR : Adressage statique (netplan v2 via cloud-init). Chaque carte est reconnue par son adresse MAC
+#      fixee dans le vmx et renommee eth<n> pour un nom previsible dans Ansible.
+# EN : Static addressing (netplan v2 via cloud-init). Each NIC is matched by the MAC address fixed in
+#      the vmx and renamed eth<n> for a predictable name in Ansible.
+version: 2
+ethernets:
+%{ for idx, itf in interfaces ~}
+  eth${idx}:
+    match:
+      macaddress: "${macs[idx]}"
+    set-name: eth${idx}
+    dhcp4: false
+    addresses: [${itf.address}]
+%{ if itf.gateway != null ~}
+    routes:
+      - to: default
+        via: ${itf.gateway}
+%{ endif ~}
+    nameservers:
+      addresses: [${join(", ", itf.dns)}]
+%{ endfor ~}

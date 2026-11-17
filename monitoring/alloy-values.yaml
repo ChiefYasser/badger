@@ -1,0 +1,76 @@
+# FR : Valeurs Helm de grafana/alloy dans le cluster : collecte des journaux des pods (dont le journal
+#      d'audit Vault et les refus d'admission Kyverno), reception du syslog d'OPNsense (UDP 1514) et
+#      envoi vers Loki. Les VMs ont leur propre Alloy (role Ansible alloy).
+# EN : Helm values for grafana/alloy in the cluster: pod log collection (including the Vault audit
+#      log and Kyverno admission denials), OPNsense syslog reception (UDP 1514) and shipping to Loki.
+#      VMs run their own Alloy (Ansible role alloy).
+# Source : https://grafana.com/docs/alloy/latest/
+controller:
+  type: daemonset
+alloy:
+  extraPorts:
+    - name: syslog
+      port: 1514
+      targetPort: 1514
+      protocol: UDP
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: 300m, memory: 256Mi }
+  configMap:
+    create: true
+    content: |
+      // FR : journaux des pods via l'API Kubernetes / EN : pod logs through the Kubernetes API
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+      }
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.site.receiver]
+      }
+
+      // FR : syslog du pare-feu OPNsense (regles journalisees, authentification) / EN : OPNsense firewall syslog
+      loki.source.syslog "opnsense" {
+        listener {
+          address  = "0.0.0.0:1514"
+          protocol = "udp"
+          labels   = { job = "opnsense", site = "onprem", zone = "Z4", host = "fw-onprem" }
+        }
+        forward_to = [loki.process.site.receiver]
+      }
+
+      loki.process "site" {
+        stage.static_labels {
+          values = { cluster = "k3s-cloud" }
+        }
+        forward_to = [loki.write.local.receiver]
+      }
+
+      loki.write "local" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }
+
+service:
+  type: ClusterIP
+serviceMonitor:
+  enabled: true

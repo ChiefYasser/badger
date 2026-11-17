@@ -1,0 +1,276 @@
+# FR : Pipeline BADGER, etapes 6 et 7 : approbation manuelle puis deploiement et verification.
+#      Declenche apres le succes du workflow ci sur main. Le laboratoire (lab) est deploye
+#      automatiquement ; la production exige l'approbation de l'autre membre du binome (CTL-CI-01).
+#      Le plan de production applique est exactement celui qui a ete evalue par les politiques.
+#      Semaine 4 : authentification a Vault par OIDC (aucun secret statique, CTL-SEC-01), lot de
+#      preuves signe et archive (CTL-GOV-02), metriques poussees vers la supervision (CTL-LOG-02).
+# EN : BADGER pipeline, stages 6 and 7: manual approval then deployment and verification. Triggered after
+#      the ci workflow succeeds on main. The lab is deployed automatically; production requires the
+#      approval of the other team member (CTL-CI-01). The applied production plan is exactly the one
+#      evaluated by the policies. Week 4: Vault OIDC authentication (no static secret, CTL-SEC-01),
+#      signed and archived evidence bundle (CTL-GOV-02), metrics pushed to monitoring (CTL-LOG-02).
+# Note : les relecteurs obligatoires d'environnement GitHub ne sont pas disponibles pour un depot prive
+#        sur l'offre gratuite ; l'approbation passe par une issue GitHub (action manual-approval).
+#        GitHub environment required reviewers are not available for a private repository on the free
+#        plan; approval goes through a GitHub issue (manual-approval action).
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environnement a deployer / Environment to deploy"
+        type: choice
+        options: [lab, prod]
+        default: lab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # FR : identifiants fictifs de l'emulateur Floci, pas des secrets. / EN : Floci emulator dummy credentials, not secrets.
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_REGION: eu-west-3
+  AWS_DEFAULT_REGION: eu-west-3
+  AWS_EC2_METADATA_DISABLED: "true"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  # FR : Vault et Pushgateway dans k3s-cloud, atteints par le runner de la zone Z6. / EN : Vault and Pushgateway on k3s-cloud, reached by the Z6 runner.
+  VAULT_ADDR: http://10.20.2.10:30820
+  PUSHGATEWAY_URL: http://10.20.2.10:30091
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/badger-demo
+
+jobs:
+  # ------------------------------------------------------------ etape 7 (lab) / stage 7 (lab)
+  deploy-lab:
+    name: "7. Deploiement lab : plan, politiques, apply, tests, preuves"
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'lab' || github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, badger-lab]
+    environment: lab
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # FR : jeton Vault de 15 min obtenu avec le jeton OIDC du job ; aucun secret GitHub (CTL-SEC-01).
+      #      continue-on-error : Vault absent (laboratoire non encore monte) ne bloque pas le lab.
+      # EN : 15-minute Vault token exchanged from the job OIDC token; no GitHub secret (CTL-SEC-01).
+      #      continue-on-error: a missing Vault (lab not built yet) does not block the lab.
+      - name: authentification Vault (OIDC GitHub)
+        id: vault
+        continue-on-error: true
+        uses: hashicorp/vault-action@v3
+        with:
+          url: ${{ env.VAULT_ADDR }}
+          method: jwt
+          role: badger-pipeline
+          jwtGithubAudience: https://github.com/${{ github.repository_owner }}
+          exportToken: true
+          secrets: |
+            secret/data/badger/opnsense api_key | OPNSENSE_API_KEY ;
+            secret/data/badger/opnsense api_secret | OPNSENSE_API_SECRET
+
+      - name: plan et politiques
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          make plan ENV=lab
+          mkdir -p tests/resultats/opa
+          conftest test --all-namespaces -p policies/terraform --output json infra/terraform/envs/lab/tfplan.json > tests/resultats/opa/conftest-lab.json || status=$?
+          conftest test --all-namespaces -p policies/terraform infra/terraform/envs/lab/tfplan.json
+          exit "${status:-0}"
+
+      - name: apply
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          make apply ENV=lab
+
+      # FR : application de demonstration sur le cluster, image referencee par le digest de l'etape 4.
+      # EN : demo application on the cluster, image referenced by the stage 4 digest.
+      - name: deploiement Kubernetes (image par digest)
+        continue-on-error: true
+        env:
+          KUBECONFIG: /home/abdellah/.kube/badger-k3s-cloud.yaml
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          if [ ! -f "$KUBECONFIG" ]; then echo "kubeconfig k3s-cloud absent, etape ignoree / missing, step skipped"; exit 0; fi
+          DIGEST="$(docker buildx imagetools inspect "${IMAGE_NAME}:${GITHUB_SHA}" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"' || true)"
+          cd app/demo/k8s
+          if [ -n "$DIGEST" ]; then kubectl kustomize . | sed "s#${IMAGE_NAME}:main#${IMAGE_NAME}@${DIGEST}#" | kubectl apply -f -; else kubectl apply -k .; fi
+          kubectl -n badger-demo rollout status deploy/badger-demo --timeout=180s
+
+      - name: tests post-deploiement
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          bash pipeline/scripts/post-deploy-tests.sh lab
+
+      - name: lot de preuves signe et archive (CTL-GOV-02)
+        if: always()
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          bash pipeline/scripts/evidence-bundle.sh lab tests/resultats
+
+      - name: metriques de supervision (CTL-LOG-02)
+        if: always()
+        run: |
+          python3 pipeline/scripts/push-metrics.py --workflow deploy --environment lab \
+            --result ${{ job.status == 'success' && 1 || 0 }} --conftest tests/resultats/opa/conftest-lab.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deploy-lab-${{ github.run_id }}
+          path: |
+            tests/resultats/deploiement/
+            tests/resultats/preuves/
+            tests/resultats/opa/
+
+  # ------------------------------------------------------------ etape 5 (prod) / stage 5 (prod)
+  plan-prod:
+    name: "5. Plan de production et politiques"
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'prod' || github.event.workflow_run.conclusion == 'success'
+    needs: [deploy-lab]
+    runs-on: [self-hosted, badger-lab]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: plan
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          make plan ENV=prod
+          conftest test --all-namespaces -p policies/terraform infra/terraform/envs/prod/tfplan.json
+          terraform -chdir=infra/terraform/envs/prod show -no-color tfplan.binary > infra/terraform/envs/prod/tfplan.txt
+
+      # FR : le plan binaire est conserve pour etre applique tel quel apres approbation.
+      # EN : the binary plan is kept to be applied as-is after approval.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-prod-${{ github.run_id }}
+          path: |
+            infra/terraform/envs/prod/tfplan.binary
+            infra/terraform/envs/prod/tfplan.json
+            infra/terraform/envs/prod/tfplan.txt
+          retention-days: 7
+
+      - name: resume du plan
+        run: |
+          {
+            echo "## Plan de production"
+            echo '```'
+            grep -E "^(Plan:|No changes)" infra/terraform/envs/prod/tfplan.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------ etape 6 / stage 6
+  approve-prod:
+    name: "6. Approbation manuelle (binome)"
+    needs: [plan-prod]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 1440
+    outputs:
+      approved_at: ${{ steps.stamp.outputs.at }}
+    steps:
+      # FR : cree une issue "Approbation" et attend un commentaire "approved" ou "denied" d'un approbateur
+      #      autre que l'auteur du push. Source : https://github.com/trstringer/manual-approval
+      # EN : creates an "Approval" issue and waits for an "approved" or "denied" comment by an approver
+      #      other than the push author.
+      - uses: trstringer/manual-approval@v1
+        with:
+          secret: ${{ github.TOKEN }}
+          approvers: ChiefYasser,abedellah
+          minimum-approvals: 1
+          exclude-workflow-initiator-as-approver: true
+          issue-title: "Approbation du deploiement en production, run ${{ github.run_id }}"
+          issue-body: |
+            Plan de production a approuver : artefact `tfplan-prod-${{ github.run_id }}` du run
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}.
+            Repondre **approved** pour deployer, **denied** pour refuser (CTL-CI-01).
+          additional-approved-words: approuve,approuvé
+          additional-denied-words: refuse,refusé
+      - id: stamp
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------ etape 7 (prod) / stage 7 (prod)
+  deploy-prod:
+    name: "7. Deploiement production : apply du plan approuve, tests, preuves"
+    needs: [plan-prod, approve-prod]
+    runs-on: [self-hosted, badger-lab]
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tfplan-prod-${{ github.run_id }}
+          path: infra/terraform/envs/prod/
+
+      - name: authentification Vault (OIDC GitHub)
+        continue-on-error: true
+        uses: hashicorp/vault-action@v3
+        with:
+          url: ${{ env.VAULT_ADDR }}
+          method: jwt
+          role: badger-pipeline
+          jwtGithubAudience: https://github.com/${{ github.repository_owner }}
+          exportToken: true
+
+      - name: apply du plan approuve
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+          terraform -chdir=infra/terraform/envs/prod init -input=false -reconfigure -backend-config=backend.hcl >/dev/null
+          terraform -chdir=infra/terraform/envs/prod apply -input=false tfplan.binary
+
+      - name: tests post-deploiement
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          bash pipeline/scripts/post-deploy-tests.sh prod
+
+      # FR : trace de l'approbation (qui, quand, quel run) jointe au lot de preuves.
+      # EN : approval record (who, when, which run) attached to the evidence bundle.
+      - name: enregistrement de l'approbation
+        if: always()
+        run: |
+          mkdir -p tests/resultats/approbations
+          cat > tests/resultats/approbations/approbation-${{ github.run_id }}.json <<EOF
+          {"run": "${{ github.run_id }}", "commit": "${{ github.sha }}", "demandeur": "${{ github.actor }}",
+           "approuve_le": "${{ needs.approve-prod.outputs.approved_at }}", "mecanisme": "issue GitHub manual-approval", "controle": "CTL-CI-01"}
+          EOF
+
+      - name: lot de preuves signe et archive (CTL-GOV-02)
+        if: always()
+        env:
+          APPROVAL_JSON: tests/resultats/approbations/approbation-${{ github.run_id }}.json
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          bash pipeline/scripts/evidence-bundle.sh prod tests/resultats
+
+      - name: metriques de supervision (CTL-LOG-02)
+        if: always()
+        run: |
+          python3 pipeline/scripts/push-metrics.py --workflow deploy --environment production \
+            --result ${{ job.status == 'success' && 1 || 0 }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deploy-prod-${{ github.run_id }}
+          path: |
+            tests/resultats/deploiement/
+            tests/resultats/preuves/
+            tests/resultats/approbations/

@@ -1,0 +1,149 @@
+---
+# FR : Durcissement CIS Level 1 (CTL-HRD-01). Source : CIS Ubuntu Linux 24.04 LTS Benchmark v1.0.0,
+#      sections citees dans chaque tache. Mesure par Lynis avant et apres (lynis.yml).
+# EN : CIS Level 1 hardening (CTL-HRD-01). Source: CIS Ubuntu Linux 24.04 LTS Benchmark v1.0.0,
+#      sections cited in each task. Measured by Lynis before and after (lynis.yml).
+- name: Systemes de fichiers inutiles desactives (CIS 1.1.1) / Unused filesystems disabled
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/cis-filesystems.conf
+    content: |
+      {% for fs in cis_disable_filesystems %}
+      install {{ fs }} /bin/false
+      blacklist {{ fs }}
+      {% endfor %}
+    mode: "0644"
+
+- name: Options de montage de /tmp (CIS 1.1.2) / tmp mount options
+  ansible.posix.mount:
+    path: /tmp
+    src: tmpfs
+    fstype: tmpfs
+    opts: defaults,rw,nosuid,nodev,noexec,relatime,size=1G
+    state: mounted
+
+- name: Protection memoire et noyau (CIS 1.5) / Memory and kernel protection
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/60-cis.conf
+    reload: true
+  loop:
+    - { name: kernel.randomize_va_space, value: "2" }
+    - { name: fs.suid_dumpable, value: "0" }
+    - { name: kernel.yama.ptrace_scope, value: "1" }
+    - { name: net.ipv4.ip_forward, value: "{{ '1' if 'wireguard_peer' in roles_applied | default([]) else '0' }}" }
+    - { name: net.ipv4.conf.all.send_redirects, value: "0" }
+    - { name: net.ipv4.conf.default.send_redirects, value: "0" }
+    - { name: net.ipv4.conf.all.accept_source_route, value: "0" }
+    - { name: net.ipv4.conf.all.accept_redirects, value: "0" }
+    - { name: net.ipv4.conf.all.secure_redirects, value: "0" }
+    - { name: net.ipv4.conf.all.log_martians, value: "1" }
+    - { name: net.ipv4.icmp_echo_ignore_broadcasts, value: "1" }
+    - { name: net.ipv4.icmp_ignore_bogus_error_responses, value: "1" }
+    - { name: net.ipv4.conf.all.rp_filter, value: "1" }
+    - { name: net.ipv4.tcp_syncookies, value: "1" }
+    - { name: net.ipv6.conf.all.accept_ra, value: "0" }
+    - { name: net.ipv6.conf.all.accept_redirects, value: "0" }
+
+- name: Services inutiles supprimes (CIS 2.1) / Unneeded services removed
+  ansible.builtin.apt:
+    name: "{{ cis_disable_services }}"
+    state: absent
+    purge: true
+
+- name: Bannieres d'avertissement (CIS 1.7) / Warning banners
+  ansible.builtin.copy:
+    src: /etc/issue.net
+    remote_src: true
+    dest: /etc/issue
+    mode: "0644"
+
+- name: Permissions des fichiers sensibles (CIS 6.1) / Sensitive file permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/passwd, group: root, mode: "0644" }
+    - { path: /etc/shadow, group: shadow, mode: "0640" }
+    - { path: /etc/group, group: root, mode: "0644" }
+    - { path: /etc/gshadow, group: shadow, mode: "0640" }
+    - { path: /etc/ssh/sshd_config, group: root, mode: "0600" }
+    - { path: /etc/crontab, group: root, mode: "0600" }
+
+- name: Politique de mots de passe (CIS 5.4) / Password policy
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "^{{ item.key }}\\s"
+    line: "{{ item.key }} {{ item.value }}"
+  loop:
+    - { key: PASS_MAX_DAYS, value: "{{ cis_password_max_days }}" }
+    - { key: PASS_MIN_DAYS, value: "{{ cis_password_min_days }}" }
+    - { key: PASS_WARN_AGE, value: "{{ cis_password_warn_age }}" }
+    - { key: UMASK, value: "027" }
+
+- name: Configuration SSH durcie (CIS 5.1) / Hardened SSH configuration
+  ansible.builtin.template:
+    src: sshd_cis.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-cis.conf
+    mode: "0600"
+    validate: sshd -t -f %s
+  notify: redemarrer sshd
+
+- name: Regles d'audit (CIS 6.2) / Audit rules
+  ansible.builtin.copy:
+    src: audit.rules
+    dest: /etc/audit/rules.d/cis.rules
+    mode: "0640"
+  notify: recharger auditd
+
+- name: Journalisation rsyslog persistante (CIS 6.2.3) / Persistent rsyslog logging
+  ansible.builtin.copy:
+    dest: /etc/rsyslog.d/50-cis.conf
+    content: |
+      $FileCreateMode 0640
+      auth,authpriv.* /var/log/auth.log
+      *.*;auth,authpriv.none -/var/log/syslog
+    mode: "0644"
+  notify: redemarrer rsyslog
+
+- name: Rotation des journaux / Log rotation
+  ansible.builtin.lineinfile:
+    path: /etc/logrotate.conf
+    regexp: "^rotate "
+    line: "rotate {{ cis_log_retention_weeks }}"
+
+- name: Pare-feu local, politique par defaut (CIS 4.2) / Local firewall, default policy
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+    logging: "on"
+
+- name: SSH autorise depuis la zone CI uniquement (CIS 4.2) / SSH allowed from the CI zone only
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    src: "{{ item }}"
+  loop: "{{ cis_ssh_allowed_cidrs }}"
+
+- name: Ports applicatifs autorises / Allowed application ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto | default('tcp') }}"
+    src: "{{ item.src | default('any') }}"
+  loop: "{{ cis_ufw_allowed_ports }}"
+
+- name: Verrouillage des comptes systeme (CIS 5.4.2) / System accounts locked
+  ansible.builtin.shell: |
+    set -o pipefail
+    for u in $(awk -F: '($3 < 1000 && $1 != "root" && $7 !~ /(nologin|false)$/) {print $1}' /etc/passwd); do
+      usermod -s /usr/sbin/nologin "$u" && echo "locked $u"
+    done
+  args:
+    executable: /bin/bash
+  register: cis_locked
+  changed_when: cis_locked.stdout != ""

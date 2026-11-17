@@ -1,0 +1,55 @@
+---
+# FR : Regles de pare-feu et tunnel WireGuard d'OPNsense geres par l'API (collection ansibleguy.opnsense).
+#      Toute regle porte la description "badger:" : une regle sans ce prefixe est une modification manuelle
+#      (scenario S4). Identifiants API fournis par variables d'environnement, jamais dans Git.
+# EN : OPNsense firewall rules and WireGuard tunnel managed through the API (ansibleguy.opnsense
+#      collection). Every rule carries the "badger:" description: a rule without this prefix is a manual
+#      change (scenario S4). API credentials come from environment variables, never from Git.
+# FR : les modules ansibleguy attendent un hote (IP ou nom), l'export de configuration une URL.
+# EN : the ansibleguy modules expect a host (IP or name), the configuration export expects a URL.
+opn_firewall: "{{ opnsense_host | default('10.10.10.1') }}"
+opn_url: "{{ opnsense_url | default('https://' + opn_firewall) }}"
+opn_api_key: "{{ lookup('env', 'OPNSENSE_API_KEY') }}"
+opn_api_secret: "{{ lookup('env', 'OPNSENSE_API_SECRET') }}"
+opn_ssl_verify: false
+
+# FR : Balises retirees de l'export versionne : tout ce qui porte un secret ou une empreinte de secret
+#      (mots de passe, cles d'API, cles WireGuard, cle privee du certificat TLS de l'interface web).
+# EN : Tags removed from the committed export: anything holding a secret or a secret digest (passwords,
+#      API keys, WireGuard keys, private key of the web interface TLS certificate).
+opn_secret_tags: [password, apikey, apisecret, privkey, private-key, pubkey, psk, prv, secret, otp_seed, authorizedkeys]
+
+opn_wg_local_name: badger-wg
+opn_wg_local_port: 51820
+opn_wg_local_tunnel_address: 10.99.0.1/30
+opn_wg_peer_name: gw-cloud
+# FR : Cle publique de gw-cloud, ecrite par le role wireguard_peer dans infra/network/wireguard/gw-cloud.pub.
+# EN : gw-cloud public key, written by the wireguard_peer role into infra/network/wireguard/gw-cloud.pub.
+opn_wg_peer_public_key: "{{ lookup('file', playbook_dir + '/../network/wireguard/gw-cloud.pub', errors='ignore') | default('', true) | trim }}"
+# FR : Paire de cles de l'instance WireGuard d'OPNsense, generee sur le poste (x25519) et fournie par
+#      variables d'environnement : la cle publique est aussi donnee a gw-cloud (WG_ONPREM_PUBLIC_KEY).
+# EN : Key pair of the OPNsense WireGuard instance, generated on the workstation (x25519) and provided
+#      through environment variables: the public key is also given to gw-cloud (WG_ONPREM_PUBLIC_KEY).
+opn_wg_local_private_key: "{{ lookup('env', 'WG_ONPREM_PRIVATE_KEY') }}"
+opn_wg_local_public_key: "{{ lookup('env', 'WG_ONPREM_PUBLIC_KEY') }}"
+opn_wg_peer_endpoint: 192.168.100.20
+opn_wg_peer_allowed_ips: ["10.99.0.2/32", "10.20.2.0/24", "10.42.0.0/16"]
+
+# FR : Regles, dans l'ordre d'evaluation. Tout le reste est refuse et journalise (politique par defaut).
+# EN : Rules, in evaluation order. Everything else is denied and logged (default policy).
+opn_rules:
+  - { description: "badger: WAN wireguard depuis gw-cloud", interface: wan, direction: in, protocol: UDP, source_net: 192.168.100.20, destination_net: "(self)", destination_port: 51820, action: pass, log: true }
+  - { description: "badger: CI vers LAN ssh", interface: lan, direction: in, protocol: TCP, source_net: 10.10.10.254, destination_net: 10.10.10.0/24, destination_port: 22, action: pass, log: true }
+  - { description: "badger: CI vers OPT1 ssh", interface: lan, direction: in, protocol: TCP, source_net: 10.10.10.254, destination_net: 10.10.20.0/24, destination_port: 22, action: pass, log: true }
+  - { description: "badger: srv-app vers srv-db postgres", interface: lan, direction: in, protocol: TCP, source_net: 10.10.10.20, destination_net: 10.10.20.10, destination_port: 5432, action: pass, log: true }
+  - { description: "badger: cloud k3s vers srv-db postgres via tunnel", interface: wireguard, direction: in, protocol: TCP, source_net: 10.20.2.0/24, destination_net: 10.10.20.10, destination_port: 5432, action: pass, log: true }
+  - { description: "badger: pods k3s vers srv-db postgres via tunnel", interface: wireguard, direction: in, protocol: TCP, source_net: 10.42.0.0/16, destination_net: 10.10.20.10, destination_port: 5432, action: pass, log: true }
+  - { description: "badger: supervision prometheus depuis k3s vers LAN", interface: wireguard, direction: in, protocol: TCP, source_net: 10.20.2.10, destination_net: 10.10.10.0/24, destination_port: 9100, action: pass, log: false }
+  - { description: "badger: supervision prometheus depuis k3s vers OPT1", interface: wireguard, direction: in, protocol: TCP, source_net: 10.20.2.10, destination_net: 10.10.20.0/24, destination_port: 9100, action: pass, log: false }
+  - { description: "badger: journaux vers loki via tunnel", interface: lan, direction: in, protocol: TCP, source_net: 10.10.10.0/24, destination_net: 10.20.2.10, destination_port: 3100, action: pass, log: false }
+  - { description: "badger: journaux OPT1 vers loki via tunnel", interface: opt1, direction: in, protocol: TCP, source_net: 10.10.20.0/24, destination_net: 10.20.2.10, destination_port: 3100, action: pass, log: false }
+  - { description: "badger: LAN vers Internet https (mises a jour)", interface: lan, direction: in, protocol: TCP, source_net: 10.10.10.0/24, destination_net: any, destination_port: 443, action: pass, log: false }
+  - { description: "badger: OPT1 vers Internet https (mises a jour)", interface: opt1, direction: in, protocol: TCP, source_net: 10.10.20.0/24, destination_net: any, destination_port: 443, action: pass, log: false }
+  - { description: "badger: icmp diagnostic", interface: lan, direction: in, protocol: ICMP, source_net: 10.10.10.0/24, destination_net: any, action: pass, log: true }
+  - { description: "badger: refus explicite journalise LAN", interface: lan, direction: in, protocol: any, source_net: any, destination_net: any, action: block, log: true }
+  - { description: "badger: refus explicite journalise OPT1", interface: opt1, direction: in, protocol: any, source_net: any, destination_net: any, action: block, log: true }

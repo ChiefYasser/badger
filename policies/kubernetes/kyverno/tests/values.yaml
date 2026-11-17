@@ -1,0 +1,12 @@
+# FR : Labels des espaces de noms pour les selecteurs des politiques (le CLI n'a pas de cluster).
+# EN : Namespace labels for the policy selectors (the CLI has no cluster).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+metadata:
+  name: badger-values
+namespaceSelector:
+  - name: badger-demo
+    labels:
+      app.kubernetes.io/part-of: badger
+      badger.io/pod-hardening: enforce
+      kubernetes.io/metadata.name: badger-demo

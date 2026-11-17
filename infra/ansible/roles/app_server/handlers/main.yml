@@ -1,0 +1,6 @@
+---
+- name: redemarrer badger-app
+  ansible.builtin.systemd:
+    name: badger-app
+    state: restarted
+    daemon_reload: true

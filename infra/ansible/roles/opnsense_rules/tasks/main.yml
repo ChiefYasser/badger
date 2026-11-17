@@ -1,0 +1,121 @@
+---
+# FR : Configuration OPNsense par l'API : instance WireGuard, pair gw-cloud, regles de pare-feu, puis
+#      export de la configuration (preuve et reference pour la detection de derive, scenario S4).
+#      Source : https://ansibleguy.net/opnsense-api (collection ansibleguy.opnsense), docs OPNsense.
+# EN : OPNsense configuration through the API: WireGuard instance, gw-cloud peer, firewall rules, then
+#      configuration export (evidence and reference for drift detection, scenario S4).
+- name: Verifier la presence des identifiants API / Check API credentials
+  ansible.builtin.assert:
+    that:
+      - opn_api_key | length > 0
+      - opn_api_secret | length > 0
+    fail_msg: "OPNSENSE_API_KEY et OPNSENSE_API_SECRET doivent etre definis dans l'environnement / must be set in the environment"
+
+- name: Instance WireGuard locale / Local WireGuard instance
+  ansibleguy.opnsense.wireguard_server:
+    firewall: "{{ opn_firewall }}"
+    api_key: "{{ opn_api_key }}"
+    api_secret: "{{ opn_api_secret }}"
+    ssl_verify: "{{ opn_ssl_verify }}"
+    name: "{{ opn_wg_local_name }}"
+    port: "{{ opn_wg_local_port }}"
+    allowed_ips: ["{{ opn_wg_local_tunnel_address }}"]
+    private_key: "{{ opn_wg_local_private_key }}"
+    public_key: "{{ opn_wg_local_public_key }}"
+    peers: "{{ [opn_wg_peer_name] if opn_wg_peer_public_key | length > 0 else [] }}"
+    enabled: true
+  no_log: true
+
+# FR : Le pair n'est cree qu'une fois la cle publique de gw-cloud connue (role wireguard_peer).
+# EN : The peer is only created once the gw-cloud public key is known (wireguard_peer role).
+- name: Pair gw-cloud / gw-cloud peer
+  when: opn_wg_peer_public_key | length > 0
+  ansibleguy.opnsense.wireguard_peer:
+    firewall: "{{ opn_firewall }}"
+    api_key: "{{ opn_api_key }}"
+    api_secret: "{{ opn_api_secret }}"
+    ssl_verify: "{{ opn_ssl_verify }}"
+    name: "{{ opn_wg_peer_name }}"
+    public_key: "{{ opn_wg_peer_public_key }}"
+    endpoint: "{{ opn_wg_peer_endpoint }}"
+    port: 51820
+    allowed_ips: "{{ opn_wg_peer_allowed_ips }}"
+    keepalive: 25
+    enabled: true
+  no_log: true
+
+- name: Service WireGuard active / WireGuard service enabled
+  ansibleguy.opnsense.wireguard_general:
+    firewall: "{{ opn_firewall }}"
+    api_key: "{{ opn_api_key }}"
+    api_secret: "{{ opn_api_secret }}"
+    ssl_verify: "{{ opn_ssl_verify }}"
+    enabled: true
+  no_log: true
+
+- name: Regles de pare-feu gerees par le code / Code-managed firewall rules
+  ansibleguy.opnsense.rule:
+    firewall: "{{ opn_firewall }}"
+    api_key: "{{ opn_api_key }}"
+    api_secret: "{{ opn_api_secret }}"
+    ssl_verify: "{{ opn_ssl_verify }}"
+    description: "{{ item.description }}"
+    match_fields: [description]
+    interface: "{{ item.interface }}"
+    direction: "{{ item.direction }}"
+    protocol: "{{ item.protocol }}"
+    source_net: "{{ item.source_net }}"
+    destination_net: "{{ item.destination_net }}"
+    destination_port: "{{ item.destination_port | default(omit) }}"
+    action: "{{ item.action }}"
+    log: "{{ item.log }}"
+    sequence: "{{ 100 + (idx * 10) }}"
+    enabled: true
+  loop: "{{ opn_rules }}"
+  loop_control:
+    index_var: idx
+    label: "{{ item.description }}"
+  # FR : le serveur web d'OPNsense coupe parfois une reponse (lecture tronquee) : nouvel essai.
+  # EN : OPNsense's web server sometimes truncates a response (chunked read error): retry.
+  register: opn_rule_result
+  until: opn_rule_result is succeeded
+  retries: 4
+  delay: 3
+  # FR : -e opn_no_log=false pour diagnostiquer (les identifiants sont alors visibles dans la sortie).
+  # EN : -e opn_no_log=false to troubleshoot (credentials then appear in the output).
+  no_log: "{{ opn_no_log | default(true) }}"
+
+- name: Appliquer les regles / Apply the rules
+  ansibleguy.opnsense.reload:
+    firewall: "{{ opn_firewall }}"
+    api_key: "{{ opn_api_key }}"
+    api_secret: "{{ opn_api_secret }}"
+    ssl_verify: "{{ opn_ssl_verify }}"
+    target: rule
+  no_log: true
+
+# FR : Export de la configuration : reference versionnee pour la detection de derive (scenario S4).
+#      Les elements sensibles sont retires avant l'ecriture : hash de mots de passe, cles d'API, cles
+#      WireGuard, et la cle privee du certificat TLS de l'interface web (balise prv).
+# EN : Configuration export: committed reference for drift detection (scenario S4). Sensitive items are
+#      removed before writing: password hashes, API keys, WireGuard keys, and the private key of the web
+#      interface TLS certificate (prv tag).
+- name: Exporter la configuration / Export the configuration
+  ansible.builtin.uri:
+    url: "{{ opn_url }}/api/core/backup/download/this"
+    method: GET
+    url_username: "{{ opn_api_key }}"
+    url_password: "{{ opn_api_secret }}"
+    force_basic_auth: true
+    validate_certs: "{{ opn_ssl_verify }}"
+    return_content: true
+  register: opn_backup
+  no_log: true
+
+- name: Ecrire la configuration nettoyee / Write the sanitised configuration
+  ansible.builtin.copy:
+    content: "{{ opn_backup.content | regex_replace('<(' + opn_secret_tags | join('|') + ')>[^<]*</\\1>', '<\\1>REDACTED</\\1>') }}"
+    dest: "{{ playbook_dir }}/../network/opnsense/config-reference.xml"
+    mode: "0644"
+  delegate_to: localhost
+  become: false

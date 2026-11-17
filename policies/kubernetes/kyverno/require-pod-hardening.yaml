@@ -1,0 +1,55 @@
+# FR : Politique Kyverno (ValidatingPolicy, CEL) : les pods applicatifs s'executent sans root, avec un
+#      systeme de fichiers racine en lecture seule, toutes les capacites retirees, des limites de
+#      ressources et le profil seccomp RuntimeDefault (Pod Security Standards restricted, CIS Kubernetes
+#      5.2.x). Limitee aux espaces de noms applicatifs.
+# EN : Kyverno policy (ValidatingPolicy, CEL): application pods run as non-root, with a read-only root
+#      filesystem, all capabilities dropped, resource limits and the RuntimeDefault seccomp profile
+#      (Pod Security Standards restricted, CIS Kubernetes 5.2.x). Limited to application namespaces.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-pod-hardening
+  annotations:
+    policies.kyverno.io/title: Durcissement des pods / Pod hardening
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: medium
+    badger.io/controle: CTL-K8S-01
+    badger.io/cis: "CIS Kubernetes Benchmark v1.9 5.2.6, 5.2.8, 5.2.9"
+    badger.io/iso27001: "A.8.9"
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    # FR : seuls les espaces de noms applicatifs portant badger.io/pod-hardening=enforce (pas les
+    #      composants systeme comme Vault ou la supervision, qui ont leurs propres profils).
+    # EN : only application namespaces labelled badger.io/pod-hardening=enforce (not system components
+    #      such as Vault or monitoring, which have their own profiles).
+    namespaceSelector:
+      matchLabels:
+        badger.io/pod-hardening: enforce
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: [CREATE, UPDATE]
+        resources: ["pods"]
+  validations:
+    - expression: >-
+        has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot)
+        && object.spec.securityContext.runAsNonRoot == true
+      message: "[CTL-K8S-01] runAsNonRoot doit etre true au niveau du pod / must be true at pod level."
+    - expression: >-
+        object.spec.containers.all(c,
+          has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem)
+          && c.securityContext.readOnlyRootFilesystem == true
+          && has(c.securityContext.capabilities) && has(c.securityContext.capabilities.drop)
+          && c.securityContext.capabilities.drop.exists(d, d == 'ALL'))
+      message: "[CTL-K8S-01] capabilities drop ALL et readOnlyRootFilesystem requis / required."
+    - expression: >-
+        has(object.spec.securityContext) && has(object.spec.securityContext.seccompProfile)
+        && object.spec.securityContext.seccompProfile.type == 'RuntimeDefault'
+        && object.spec.containers.all(c,
+          has(c.resources) && has(c.resources.limits)
+          && has(c.resources.limits.cpu) && has(c.resources.limits.memory))
+      message: "[CTL-K8S-01] limites CPU et memoire et seccomp RuntimeDefault requis / required."

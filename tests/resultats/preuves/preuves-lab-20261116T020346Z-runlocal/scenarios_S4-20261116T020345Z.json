@@ -1,0 +1,10 @@
+{
+  "scenario": "S4",
+  "titre": "Modification manuelle d'une regle de pare-feu hors du code",
+  "controle": "CTL-DRF-01",
+  "resultat": "detecte",
+  "mecanisme": "workflow drift (terraform plan + comparaison OPNsense) toutes les 10 min, fonction drift-detector, alerte Alertmanager / SNS",
+  "duree_secondes": 9,
+  "commit": "18207c6",
+  "etapes": [{"phase":"info","horodatage":"2026-11-16T02:03:36Z","detail":"reference OPNsense absente : volet pare-feu non teste (executer firewall.yml)"},{"phase":"injection","horodatage":"2026-11-16T02:03:41Z","detail":"port 22 ouvert a Internet a la main (API) sur sg-a7e55311a9957c783, hors Terraform"},{"phase":"detection","horodatage":"2026-11-16T02:03:43Z","detail":"drift-detector (Lambda, planifiee toutes les 10 min) signale 1 ecart(s), alerte SNS publiee"},{"phase":"correction","horodatage":"2026-11-16T02:03:45Z","detail":"regle manuelle revoquee, l'etat reel correspond de nouveau au code"}]
+}

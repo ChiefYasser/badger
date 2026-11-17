@@ -1,0 +1,30 @@
+# FR : Configuration Gitleaks du projet BADGER. Les regles par defaut sont conservees, seules des
+#      exclusions ciblees sont ajoutees. Le scenario 1 (cle factice commitee) ne doit JAMAIS etre
+#      ajoute ici, sinon la detection ne serait plus demontree.
+# EN : Gitleaks configuration for BADGER. Default rules are kept, only targeted exclusions are added.
+#      Scenario 1 (fake key committed) must NEVER be allow-listed here, or detection is no longer proven.
+title = "BADGER gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exemples documentes et identifiants de test publics / Documented examples and public test credentials"
+paths = [
+  '''docs/rapport/references\.md''',
+]
+regexes = [
+  # FR : Identifiants fictifs de la documentation AWS et des emulateurs.
+  # EN : Fake credentials from AWS documentation and emulators.
+  '''AKIAIOSFODNN7EXAMPLE''',
+  '''wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY''',
+  # FR : Identifiants de test de Floci (access key "test", secret "test").
+  # EN : Floci test credentials (access key "test", secret "test").
+  '''aws_access_key_id\s*=\s*"?test"?''',
+  '''aws_secret_access_key\s*=\s*"?test"?''',
+]
+stopwords = [
+  "EXAMPLE",
+  "exemple",
+  "CHANGEME",
+]

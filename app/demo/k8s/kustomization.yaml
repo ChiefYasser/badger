@@ -1,0 +1,17 @@
+# FR : Kustomize : l'etape 7 fixe l'image par digest avec
+#      kustomize edit set image ghcr.io/abedellah/badger-demo@sha256:...
+# EN : Kustomize: stage 7 pins the image by digest with
+#      kustomize edit set image ghcr.io/abedellah/badger-demo@sha256:...
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: badger-demo
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: badger

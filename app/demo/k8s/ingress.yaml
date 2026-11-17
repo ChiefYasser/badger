@@ -1,0 +1,30 @@
+# FR : Exposition HTTPS uniquement via l'ingress Traefik de k3s (zone Z1). Le certificat TLS est emis par
+#      cert-manager avec une autorite interne du laboratoire (semaine 4) ; en attendant, Traefik utilise
+#      son certificat par defaut. HTTP est redirige vers HTTPS.
+# EN : HTTPS-only exposure through the k3s Traefik ingress (zone Z1). The TLS certificate is issued by
+#      cert-manager with an internal lab authority (week 4); until then Traefik uses its default
+#      certificate. HTTP is redirected to HTTPS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: badger-demo
+  namespace: badger-demo
+  labels:
+    app.kubernetes.io/name: badger-demo
+    app.kubernetes.io/part-of: badger
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: demo.badger.lab
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: badger-demo
+                port:
+                  name: http

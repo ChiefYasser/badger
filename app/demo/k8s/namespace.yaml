@@ -1,0 +1,14 @@
+# FR : Espace de noms de l'application de demonstration, avec les labels Pod Security Standards au
+#      niveau restricted (en complement des politiques Kyverno).
+# EN : Demo application namespace, with Pod Security Standards labels at the restricted level (in
+#      addition to the Kyverno policies).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: badger-demo
+  labels:
+    app.kubernetes.io/part-of: badger
+    badger.io/pod-hardening: enforce
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

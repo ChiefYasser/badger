@@ -1,0 +1,113 @@
+# FR : Deploiement de l'application de demonstration. Contexte de securite restreint, aucune
+#      capacite, systeme de fichiers en lecture seule, limites de ressources, sonde de sante.
+#      Les identifiants PostgreSQL sont injectes par Vault Agent (annotations ci-dessous) dans
+#      /vault/secrets/db.json ; aucun secret dans ce manifeste (CTL-SEC-02).
+# EN : Demo application deployment. Restricted security context, no capability, read-only root
+#      filesystem, resource limits, health probe. PostgreSQL credentials are injected by Vault Agent
+#      (annotations below) into /vault/secrets/db.json; no secret in this manifest (CTL-SEC-02).
+# Source : https://developer.hashicorp.com/vault/docs/platform/k8s/injector/annotations
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: badger-demo
+  namespace: badger-demo
+  labels:
+    app.kubernetes.io/name: badger-demo
+    app.kubernetes.io/part-of: badger
+    app.kubernetes.io/managed-by: pipeline
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: badger-demo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: badger-demo
+        app.kubernetes.io/part-of: badger
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "badger-app"
+        vault.hashicorp.com/agent-inject-secret-db.json: "database/creds/badger-app"
+        # FR : le modele ecrit un JSON lu par l'application ; renouvele automatiquement avant expiration.
+        # EN : the template writes a JSON read by the application; renewed automatically before expiry.
+        vault.hashicorp.com/agent-inject-template-db.json: |
+          {{- with secret "database/creds/badger-app" -}}
+          {"username": "{{ .Data.username }}", "password": "{{ .Data.password }}"}
+          {{- end -}}
+        vault.hashicorp.com/agent-run-as-user: "10001"
+        vault.hashicorp.com/agent-run-as-group: "10001"
+        vault.hashicorp.com/agent-limits-cpu: "100m"
+        vault.hashicorp.com/agent-limits-mem: "64Mi"
+        vault.hashicorp.com/agent-requests-cpu: "20m"
+        vault.hashicorp.com/agent-requests-mem: "32Mi"
+    spec:
+      serviceAccountName: badger-demo
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        # FR : jeton projete pour l'agent Vault (methode kubernetes), duree 1 h.
+        # EN : projected token for the Vault agent (kubernetes auth), 1 h lifetime.
+        - name: sa-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+                  audience: vault
+      containers:
+        - name: app
+          # FR : image signee par le pipeline, referencee par digest a l'etape 7 (kustomize set image).
+          # EN : image signed by the pipeline, referenced by digest at stage 7 (kustomize set image).
+          image: ghcr.io/abedellah/badger-demo:main
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: "10.10.20.10"
+            - name: DB_NAME
+              value: "badger"
+            - name: DB_CREDS_FILE
+              value: "/vault/secrets/db.json"
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: sa-token
+              mountPath: /var/run/secrets/tokens
+              readOnly: true

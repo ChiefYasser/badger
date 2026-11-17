@@ -1,0 +1,9 @@
+{
+  "fonction": "drift-detector",
+  "environnement": "lab",
+  "horodatage_utc": "2026-11-16T02:03:01Z",
+  "ressources_verifiees": 6,
+  "ecarts": [],
+  "nombre_ecarts": 0,
+  "controle": "CTL-DRF-01"
+}

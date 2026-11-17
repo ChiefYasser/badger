@@ -1,0 +1,32 @@
+{
+  "controles_total": 21,
+  "controles_par_statut": {
+    "implemente": 21
+  },
+  "risques_total": 11,
+  "risques_criticite_initiale": 100,
+  "risques_criticite_residuelle": 29,
+  "scenarios_couverts": {
+    "S2": [
+      "CTL-NET-01",
+      "CTL-GOV-02"
+    ],
+    "S4": [
+      "CTL-LOG-02",
+      "CTL-GOV-02",
+      "CTL-DRF-01"
+    ],
+    "S1": [
+      "CTL-SEC-01",
+      "CTL-GOV-02"
+    ],
+    "S5": [
+      "CTL-K8S-01",
+      "CTL-GOV-02"
+    ],
+    "S3": [
+      "CTL-K8S-02",
+      "CTL-GOV-02"
+    ]
+  }
+}

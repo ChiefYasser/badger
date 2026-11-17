@@ -1,0 +1,26 @@
+# FR : Emulateur cloud local Floci (MIT, sans compte ni jeton). L'image native ne contient ni shell
+#      ni curl, la disponibilite est verifiee depuis l'hote par scripts/setup/floci-up.sh.
+#      Demarrage : docker compose -f infra/local/docker-compose.yml up -d
+# EN : Local cloud emulator Floci (MIT, no account, no token). The native image has no shell nor curl,
+#      readiness is checked from the host by scripts/setup/floci-up.sh.
+#      Start: docker compose -f infra/local/docker-compose.yml up -d
+# Source : https://floci.io/aws/
+services:
+  floci:
+    image: floci/floci:2.4.0
+    container_name: floci
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      FLOCI_DEFAULT_REGION: eu-west-3
+      # FR : persistance de l'etat (etat Terraform, preuves) entre redemarrages. / EN : state persistence (Terraform state, evidence) across restarts.
+      FLOCI_STORAGE_MODE: hybrid
+    volumes:
+      # FR : Necessaire a Lambda, les fonctions s'executent dans de vrais conteneurs.
+      # EN : Required by Lambda, functions run in real containers.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci-data:/app/data
+
+volumes:
+  floci-data:

@@ -1,0 +1,14 @@
+---
+# FR : Configuration du pare-feu OPNsense (regles et tunnel WireGuard) par l'API.
+#      Prerequis : OPNSENSE_API_KEY et OPNSENSE_API_SECRET exportes, cle publique gw-cloud presente
+#      (role wireguard_peer execute avant).
+#      Execution : ansible-playbook firewall.yml
+# EN : OPNsense firewall configuration (rules and WireGuard tunnel) through the API.
+#      Prerequisites: OPNSENSE_API_KEY and OPNSENSE_API_SECRET exported, gw-cloud public key present
+#      (wireguard_peer role run first).
+- name: Pare-feu on-premise / On-premise firewall
+  hosts: firewalls
+  gather_facts: false
+  roles:
+    - role: opnsense_rules
+      tags: [firewall, vpn]

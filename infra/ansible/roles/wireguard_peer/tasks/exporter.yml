@@ -1,0 +1,51 @@
+---
+# FR : Exporter Prometheus WireGuard sur gw-cloud (port 9586) : derniere poignee de main, octets,
+#      pairs. Alimente le tableau de bord « etat du tunnel » et l'alerte WireGuardHandshakeStale.
+# EN : WireGuard Prometheus exporter on gw-cloud (port 9586): latest handshake, bytes, peers. Feeds
+#      the "tunnel status" dashboard and the WireGuardHandshakeStale alert.
+# Source : https://github.com/MindFlavor/prometheus_wireguard_exporter
+- name: Telecharger l'exporter / Download the exporter
+  ansible.builtin.get_url:
+    url: "https://github.com/MindFlavor/prometheus_wireguard_exporter/releases/download/{{ wg_exporter_version }}/prometheus_wireguard_exporter-{{ wg_exporter_version }}-x86_64-unknown-linux-musl"
+    dest: /usr/local/bin/prometheus_wireguard_exporter
+    mode: "0755"
+  notify: redemarrer wireguard_exporter
+
+- name: Unite systemd (droit CAP_NET_ADMIN seul pour lire wg) / systemd unit (CAP_NET_ADMIN only to read wg)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/wireguard_exporter.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Prometheus WireGuard exporter
+      After=wg-quick@{{ wg_interface }}.service
+
+      [Service]
+      DynamicUser=yes
+      AmbientCapabilities=CAP_NET_ADMIN
+      CapabilityBoundingSet=CAP_NET_ADMIN
+      ExecStart=/usr/local/bin/prometheus_wireguard_exporter -a -l 0.0.0.0 -p 9586 -n /etc/wireguard/{{ wg_interface }}.conf
+      Restart=on-failure
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ProtectHome=yes
+      PrivateTmp=yes
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: redemarrer wireguard_exporter
+
+- name: Service actif / Service enabled
+  ansible.builtin.systemd:
+    name: wireguard_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: "Pare-feu local : 9586 depuis le collecteur / Local firewall: 9586 from the collector"
+  community.general.ufw:
+    rule: allow
+    port: "9586"
+    proto: tcp
+    src: "{{ item }}"
+  loop: ["10.20.2.10/32", "10.42.0.0/16", "10.20.2.254/32"]

@@ -1,0 +1,19 @@
+---
+# FR : PostgreSQL 16 sur srv-db. Le compte d'administration utilise par Vault pour creer les
+#      identifiants dynamiques est cree ici avec un mot de passe fourni hors Git (variable
+#      d'environnement VAULT_DB_ADMIN_PASSWORD), puis tourne par Vault (rotate-root, semaine 4).
+# EN : PostgreSQL 16 on srv-db. The admin account used by Vault to create dynamic credentials is created
+#      here with a password provided outside Git (VAULT_DB_ADMIN_PASSWORD environment variable), then
+#      rotated by Vault (rotate-root, week 4).
+pg_version: 16
+pg_listen: "{{ ansible_host }}"
+pg_database: badger
+pg_vault_admin_user: vault_admin
+pg_vault_admin_password: "{{ lookup('env', 'VAULT_DB_ADMIN_PASSWORD') }}"
+# FR : Clients autorises : srv-app, pods k3s via le tunnel, gw-cloud (NAT eventuel).
+# EN : Allowed clients: srv-app, k3s pods through the tunnel, gw-cloud (possible NAT).
+pg_allowed_clients:
+  - { cidr: "10.10.10.20/32", comment: "srv-app" }
+  - { cidr: "10.20.2.0/24", comment: "cloud prive (k3s)" }
+  - { cidr: "10.42.0.0/16", comment: "pods k3s" }
+  - { cidr: "10.99.0.0/30", comment: "tunnel" }

@@ -1,0 +1,10 @@
+{
+  "scenario": "S3",
+  "titre": "Image de conteneur avec une vulnerabilite critique connue",
+  "controle": "CTL-K8S-02",
+  "resultat": "non_detecte",
+  "mecanisme": "Trivy image a l'etape 4 (CRITICAL bloquant), signature cosign absente donc refus Kyverno",
+  "duree_secondes": 90,
+  "commit": "7da1b3b",
+  "etapes": [{"phase":"injection","horodatage":"2026-11-16T01:49:01Z","detail":"image reconstruite sur python:3.8-slim-buster (fin de vie, CVE critiques connues)"},{"phase":"detection","horodatage":"2026-11-16T01:50:31Z","detail":"Trivy ne trouve aucune CVE critique corrigeable (echec du scenario)"},{"phase":"correction","horodatage":"2026-11-16T01:50:31Z","detail":"image supprimee, base conforme python:3.12-slim-bookworm conservee dans le depot"}]
+}

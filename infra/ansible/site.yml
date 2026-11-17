@@ -1,0 +1,43 @@
+---
+# FR : Playbook principal : configuration et durcissement de toutes les machines Linux du laboratoire.
+#      Execution : ansible-playbook site.yml (depuis infra/ansible). La mesure Lynis avant et apres
+#      est realisee par lynis.yml.
+# EN : Main playbook: configuration and hardening of every Linux machine in the lab.
+#      Run: ansible-playbook site.yml (from infra/ansible). Lynis before/after measurement is done by
+#      lynis.yml.
+- name: Configuration de base et durcissement CIS Level 1 / Baseline and CIS Level 1 hardening
+  hosts: onprem:cloud
+  gather_facts: true
+  roles:
+    - role: base
+      tags: [base]
+    - role: cis_level1
+      tags: [cis, hardening]
+    - role: node_exporter
+      tags: [monitoring]
+    - role: alloy
+      tags: [monitoring, logs]
+
+- name: Serveur applicatif on-premise / On-premise application server
+  hosts: srv-app
+  roles:
+    - role: app_server
+      tags: [app]
+
+- name: Base de donnees on-premise / On-premise database
+  hosts: srv-db
+  roles:
+    - role: postgresql
+      tags: [db]
+
+- name: Passerelle VPN cote cloud / Cloud-side VPN gateway
+  hosts: gw-cloud
+  roles:
+    - role: wireguard_peer
+      tags: [vpn]
+
+- name: Noeud k3s cloud / Cloud k3s node
+  hosts: k3s-cloud
+  roles:
+    - role: k3s_server
+      tags: [k3s]

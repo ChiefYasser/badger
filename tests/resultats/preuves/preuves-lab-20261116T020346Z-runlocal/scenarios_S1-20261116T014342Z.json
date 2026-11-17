@@ -1,0 +1,10 @@
+{
+  "scenario": "S1",
+  "titre": "Commit d'une cle d'acces cloud factice",
+  "controle": "CTL-SEC-01",
+  "resultat": "detecte",
+  "mecanisme": "Gitleaks (pre-commit et etape 2 du pipeline)",
+  "duree_secondes": 29,
+  "commit": "7da1b3b",
+  "etapes": [{"phase":"injection","horodatage":"2026-11-16T01:43:39Z","detail":"cle factice AKIALMC6... commitee dans un clone temporaire"},{"phase":"detection","horodatage":"2026-11-16T01:43:42Z","detail":"gitleaks (etape 2, historique) detecte la cle et renvoie un code d'erreur"},{"phase":"correction","horodatage":"2026-11-16T01:43:42Z","detail":"fichier supprime, cle a revoquer immediatement chez le fournisseur (regle d'or n° 5)"}]
+}

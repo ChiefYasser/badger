@@ -1,0 +1,59 @@
+# FR : Inventaire du laboratoire (voir docs/architecture/plan-adressage.md). Aucune information
+#      d'authentification ici : cles SSH dans ~/.ssh, cle API OPNsense fournie par Vault ou par
+#      variable d'environnement au moment de l'execution.
+# EN : Lab inventory (see docs/architecture/plan-adressage.md). No authentication data here: SSH keys
+#      in ~/.ssh, OPNsense API key provided by Vault or an environment variable at run time.
+all:
+  vars:
+    ansible_user: badger
+    ansible_ssh_private_key_file: ~/.ssh/badger_lab_ed25519
+    ansible_python_interpreter: /usr/bin/python3
+    site_cidrs:
+      onprem_lan: 10.10.10.0/24
+      onprem_data: 10.10.20.0/24
+      cloud_private: 10.20.2.0/24
+      ci_zone: ["10.10.10.254/32", "10.20.2.254/32"]
+      tunnel: 10.99.0.0/30
+    loki_url: http://10.20.2.10:3100/loki/api/v1/push
+
+  children:
+    onprem:
+      vars:
+        site: onprem
+      hosts:
+        srv-app:
+          ansible_host: 10.10.10.20
+          zone: Z4
+          roles_applied: [base, cis_level1, node_exporter, alloy, app_server]
+        srv-db:
+          ansible_host: 10.10.20.10
+          zone: Z5
+          roles_applied: [base, cis_level1, node_exporter, alloy, postgresql]
+
+    cloud:
+      vars:
+        site: cloud
+      hosts:
+        gw-cloud:
+          ansible_host: 10.20.2.1
+          # FR : cartes nommees eth<n> par cloud-init (eth0 WAN, eth1 prive). / EN : NICs named eth<n> by cloud-init.
+          wg_private_interface: eth1
+          zone: Z2
+          roles_applied: [base, cis_level1, node_exporter, alloy, wireguard_peer]
+        k3s-cloud:
+          ansible_host: 10.20.2.10
+          zone: Z2
+          roles_applied: [base, cis_level1, node_exporter, alloy, k3s_server]
+
+    firewalls:
+      hosts:
+        fw-onprem:
+          ansible_host: 10.10.10.1
+          ansible_connection: local
+          # FR : les modules OPNsense tournent sur le poste avec l'interpreteur d'Ansible (httpx installe).
+          # EN : the OPNsense modules run on the workstation with Ansible's own interpreter (httpx installed).
+          ansible_python_interpreter: "{{ ansible_playbook_python }}"
+          ansible_become: false
+          zone: Z4
+          opnsense_host: 10.10.10.1
+          opnsense_url: https://10.10.10.1

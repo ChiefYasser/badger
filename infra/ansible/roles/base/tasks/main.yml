@@ -1,0 +1,75 @@
+---
+# FR : Role base : paquets communs, utilisateur d'administration a cle SSH, mises a jour automatiques,
+#      synchronisation du temps (prerequis des journaux horodates), bannière legale.
+# EN : Base role: common packages, key-only admin user, unattended upgrades, time synchronisation
+#      (prerequisite for timestamped logs), legal banner.
+- name: Paquets de base / Base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - unattended-upgrades
+      - chrony
+      - auditd
+      - rsyslog
+      - ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Dossier des cles apt / apt keyrings folder
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Utilisateur d'administration / Admin user
+  ansible.builtin.user:
+    name: "{{ base_admin_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+    create_home: true
+
+- name: Cle SSH de l'administrateur / Admin SSH key
+  ansible.posix.authorized_key:
+    user: "{{ base_admin_user }}"
+    key: "{{ lookup('file', base_admin_public_key) }}"
+    exclusive: true
+
+- name: Sudo sans mot de passe pour l'automatisation, journalise / Passwordless sudo for automation, logged
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/90-badger
+    content: |
+      Defaults:{{ base_admin_user }} log_output, logfile=/var/log/sudo-badger.log
+      {{ base_admin_user }} ALL=(ALL) NOPASSWD:ALL
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Mises a jour de securite automatiques / Automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Synchronisation du temps / Time synchronisation
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: Nom d'hote / Hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Banniere legale (DNSSI, avertissement d'acces) / Legal banner (DNSSI, access warning)
+  ansible.builtin.copy:
+    dest: /etc/issue.net
+    content: |
+      Systeme d'information BADGER. Acces reserve aux personnes autorisees.
+      Toute connexion est journalisee et peut etre poursuivie (loi n° 05-20).
+      Authorised access only. All connections are logged.
+    mode: "0644"

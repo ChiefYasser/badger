@@ -1,0 +1,109 @@
+# FR : Regles d'alerte BADGER (PrometheusRule, chargees par l'operateur). Chaque alerte cite son
+#      controle. Les seuils tiennent compte de l'indicateur « derive detectee en moins de 15 minutes ».
+# EN : BADGER alert rules (PrometheusRule, loaded by the operator). Every alert cites its control.
+#      Thresholds account for the "drift detected within 15 minutes" indicator.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: badger-rules
+  namespace: monitoring
+  labels:
+    release: prom
+    app.kubernetes.io/part-of: badger
+spec:
+  groups:
+    - name: badger.vpn
+      rules:
+        - alert: WireGuardHandshakeStale
+          expr: (time() - wireguard_latest_handshake_seconds) > 180
+          for: 2m
+          labels: { severity: critical, site: cloud, controle: CTL-NET-04 }
+          annotations:
+            summary: "Tunnel WireGuard sans poignee de main depuis plus de 3 min / no handshake for more than 3 min"
+            description: "Pair {{ $labels.public_key }} sur {{ $labels.instance_name }} : dernier echange il y a {{ $value | humanizeDuration }}."
+        - alert: WireGuardExporterDown
+          expr: up{job="wireguard"} == 0
+          for: 3m
+          labels: { severity: warning, site: cloud, controle: CTL-NET-04 }
+          annotations:
+            summary: "Exporter WireGuard injoignable / WireGuard exporter unreachable"
+
+    - name: badger.nodes
+      rules:
+        - alert: NodeDown
+          expr: up{job=~"node-onprem|node-cloud|opnsense"} == 0
+          for: 3m
+          labels: { severity: critical, controle: CTL-LOG-02 }
+          annotations:
+            summary: "Machine injoignable : {{ $labels.instance_name }} ({{ $labels.site }})"
+        - alert: NodeHighCpu
+          expr: 100 - (avg by (instance_name) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+          for: 10m
+          labels: { severity: warning, controle: CTL-LOG-02 }
+          annotations:
+            summary: "CPU > 90 % depuis 10 min sur {{ $labels.instance_name }}"
+        - alert: NodeDiskAlmostFull
+          expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+          for: 5m
+          labels: { severity: warning, controle: CTL-LOG-02 }
+          annotations:
+            summary: "Disque racine < 10 % sur {{ $labels.instance_name }}"
+
+    - name: badger.drift
+      rules:
+        # FR : la fonction drift-detector pousse badger_drift_resources (nombre de ressources en ecart)
+        #      et badger_drift_last_run_timestamp a chaque execution (toutes les 10 min).
+        # EN : the drift-detector function pushes badger_drift_resources (number of drifted resources)
+        #      and badger_drift_last_run_timestamp on every run (every 10 min).
+        - alert: ConfigurationDriftDetected
+          expr: max by (environment, source) (badger_drift_resources) > 0
+          for: 0m
+          labels: { severity: critical, controle: CTL-DRF-01 }
+          annotations:
+            summary: "Derive de configuration : {{ $value }} ressource(s) en ecart ({{ $labels.source }}, {{ $labels.environment }})"
+            description: "Scenario S4. Verifier la Lambda drift-detector et l'export OPNsense de reference."
+        - alert: DriftDetectorSilent
+          expr: (time() - max(badger_drift_last_run_timestamp)) > 900
+          for: 0m
+          labels: { severity: warning, controle: CTL-DRF-01 }
+          annotations:
+            summary: "Aucune execution de drift-detector depuis plus de 15 min (menace M17)"
+
+    - name: badger.pipeline
+      rules:
+        - alert: PipelineFailed
+          expr: max by (workflow, environment) (badger_pipeline_result) == 0
+          for: 0m
+          labels: { severity: warning, controle: CTL-CI-01 }
+          annotations:
+            summary: "Derniere execution du pipeline {{ $labels.workflow }} ({{ $labels.environment }}) en echec"
+        - alert: PolicyViolationsBlocked
+          expr: increase(badger_policy_violations_total[1h]) > 0
+          for: 0m
+          labels: { severity: info, controle: CTL-GOV-01 }
+          annotations:
+            summary: "{{ $value }} violation(s) de politique bloquee(s) dans la derniere heure"
+
+    - name: badger.secrets
+      rules:
+        - alert: VaultSealed
+          expr: vault_core_unsealed == 0
+          for: 1m
+          labels: { severity: critical, controle: CTL-SEC-01 }
+          annotations:
+            summary: "Vault est scelle : les identifiants dynamiques ne peuvent plus etre emis"
+        - alert: VaultDown
+          expr: up{job="vault"} == 0
+          for: 3m
+          labels: { severity: critical, controle: CTL-SEC-01 }
+          annotations:
+            summary: "Vault injoignable"
+
+    - name: badger.compliance
+      rules:
+        - alert: ComplianceBelowTarget
+          expr: badger_controls_implemented / badger_controls_total < 0.8
+          for: 1h
+          labels: { severity: info, controle: CTL-GOV-01 }
+          annotations:
+            summary: "Moins de 80 % des controles du catalogue sont implementes"

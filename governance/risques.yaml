@@ -1,0 +1,224 @@
+# FR : Registre des risques BADGER. Appreciation inspiree d'ISO/IEC 27005:2022 et d'EBIOS Risk Manager
+#      (ANSSI), simplifiee. Vraisemblance 1 (rare) a 4 (quasi certaine), impact 1 (mineur) a 4 (critique).
+#      Criticite = vraisemblance x impact, seuil de traitement >= 6. Le risque residuel est reevalue
+#      apres mise en oeuvre des controles.
+# EN : BADGER risk register. Assessment inspired by ISO/IEC 27005:2022 and EBIOS Risk Manager (ANSSI),
+#      simplified. Likelihood 1 (rare) to 4 (almost certain), impact 1 (minor) to 4 (critical).
+#      Criticality = likelihood x impact, treatment threshold >= 6. Residual risk is re-assessed after
+#      the controls are implemented.
+
+version: "1.0"
+date: "2026-11-16"
+contexte: "Societe de services financiers, Casablanca, SI hybride (coeur bancaire on-premise, applications client en cloud)."
+
+echelles:
+  vraisemblance:
+    1: "Rare : evenement improbable sur un an"
+    2: "Possible : peut survenir une fois par an"
+    3: "Probable : plusieurs fois par an"
+    4: "Quasi certaine : deja survenu ou mensuel"
+  impact:
+    1: "Mineur : sans effet sur le service ni les donnees"
+    2: "Modere : indisponibilite courte, donnees internes"
+    3: "Majeur : fuite de donnees clients, non-conformite reglementaire"
+    4: "Critique : atteinte au coeur bancaire, sanction DGSSI, perte de confiance"
+
+risques:
+  - id: R01
+    titre: "Exposition d'un port d'administration a Internet"
+    source: "Incident 1 de l'audit interne (SSH ouvert a tout Internet)"
+    menace_stride: "Elevation of privilege, Information disclosure"
+    actif: "Instances cloud, serveurs on-premise"
+    scenario: "Un groupe de securite ou une regle de pare-feu autorise 22/tcp depuis 0.0.0.0/0 ; attaque par force brute puis mouvement lateral vers la zone donnees."
+    vraisemblance: 4
+    impact: 4
+    criticite: 16
+    traitement: reduire
+    controles: ["CTL-NET-01", "CTL-DRF-01", "CTL-GOV-02"]
+    validation: ["S2"]
+    residuel:
+      vraisemblance: 1
+      impact: 3
+      criticite: 3
+    proprietaire: "LAGRINI"
+
+  - id: R02
+    titre: "Fuite d'un secret dans le depot de code"
+    source: "Incident 2 de l'audit interne (cle d'acces cloud commitee)"
+    menace_stride: "Information disclosure, Spoofing"
+    actif: "Compte cloud, pipeline, depot Git"
+    scenario: "Une cle d'acces est commitee en clair ; un attaquant la recupere dans l'historique et deploie des ressources ou exfiltre des donnees."
+    vraisemblance: 3
+    impact: 4
+    criticite: 12
+    traitement: reduire
+    controles: ["CTL-SEC-01", "CTL-SEC-02", "CTL-CI-02"]
+    validation: ["S1"]
+    residuel:
+      vraisemblance: 1
+      impact: 2
+      criticite: 2
+    proprietaire: "LAGRINI"
+
+  - id: R03
+    titre: "Derive de configuration non detectee"
+    source: "Incident 3 de l'audit interne (regle de pare-feu modifiee a la main)"
+    menace_stride: "Tampering, Repudiation"
+    actif: "Pare-feu OPNsense, ressources Terraform"
+    scenario: "Une modification manuelle en production ouvre un flux non prevu et n'est jamais reconciliee avec le code ; perte de tracabilite exigee par la loi 05-20."
+    vraisemblance: 4
+    impact: 3
+    criticite: 12
+    traitement: reduire
+    controles: ["CTL-DRF-01", "CTL-LOG-02", "CTL-GOV-02"]
+    validation: ["S4"]
+    residuel:
+      vraisemblance: 2
+      impact: 2
+      criticite: 4
+    proprietaire: "NMAR"
+
+  - id: R04
+    titre: "Deploiement d'une image vulnerable"
+    source: "Analyse de la chaine d'approvisionnement logicielle"
+    menace_stride: "Tampering, Elevation of privilege"
+    actif: "Application de demonstration, cluster k3s"
+    scenario: "Une image contenant une CVE critique connue est deployee ; exploitation a distance depuis Internet via l'ingress."
+    vraisemblance: 3
+    impact: 3
+    criticite: 9
+    traitement: reduire
+    controles: ["CTL-K8S-02", "CTL-GOV-02"]
+    validation: ["S3"]
+    residuel:
+      vraisemblance: 1
+      impact: 3
+      criticite: 3
+    proprietaire: "LAGRINI"
+
+  - id: R05
+    titre: "Evasion de conteneur par pod privilegie"
+    source: "Analyse Kubernetes (CIS Kubernetes Benchmark 5.2)"
+    menace_stride: "Elevation of privilege"
+    actif: "Noeud k3s-cloud, secrets des autres pods"
+    scenario: "Un manifeste avec privileged: true est applique ; l'attaquant obtient root sur le noeud et lit les secrets de tous les pods."
+    vraisemblance: 2
+    impact: 4
+    criticite: 8
+    traitement: reduire
+    controles: ["CTL-K8S-01"]
+    validation: ["S5"]
+    residuel:
+      vraisemblance: 1
+      impact: 3
+      criticite: 3
+    proprietaire: "NMAR"
+
+  - id: R06
+    titre: "Compromission du pipeline CI/CD"
+    source: "Modele de menaces STRIDE de la chaine (docs/architecture/menaces-stride.md)"
+    menace_stride: "Tampering, Spoofing, Elevation of privilege"
+    actif: "Runner, jetons, workflows"
+    scenario: "Un workflow modifie dans une branche non revue, ou un runner partage, permet d'executer du code arbitraire avec les droits de deploiement."
+    vraisemblance: 2
+    impact: 4
+    criticite: 8
+    traitement: reduire
+    controles: ["CTL-CI-01", "CTL-CI-02", "CTL-CI-03"]
+    validation: []
+    residuel:
+      vraisemblance: 1
+      impact: 3
+      criticite: 3
+    proprietaire: "LAGRINI"
+
+  - id: R07
+    titre: "Donnees au repos non chiffrees"
+    source: "Exigence reglementaire (DNSSI mesure 10)"
+    menace_stride: "Information disclosure"
+    actif: "Buckets, volumes, sauvegardes"
+    scenario: "Un support ou un instantane non chiffre est copie hors du perimetre."
+    vraisemblance: 2
+    impact: 3
+    criticite: 6
+    traitement: reduire
+    controles: ["CTL-CRY-01"]
+    validation: []
+    residuel:
+      vraisemblance: 1
+      impact: 2
+      criticite: 2
+    proprietaire: "NMAR"
+
+  - id: R08
+    titre: "Interception du trafic inter-sites"
+    source: "Architecture hybride"
+    menace_stride: "Information disclosure, Tampering"
+    actif: "Flux applicatifs entre cloud et coeur bancaire"
+    scenario: "Le trafic entre les sites transite en clair ou le tunnel tombe silencieusement et le trafic est reroute."
+    vraisemblance: 2
+    impact: 4
+    criticite: 8
+    traitement: reduire
+    controles: ["CTL-NET-04", "CTL-LOG-02"]
+    validation: []
+    residuel:
+      vraisemblance: 1
+      impact: 3
+      criticite: 3
+    proprietaire: "NMAR"
+
+  - id: R09
+    titre: "Systemes non durcis"
+    source: "Audit de configuration"
+    menace_stride: "Elevation of privilege"
+    actif: "Serveurs Linux des deux sites"
+    scenario: "Services inutiles, parametres noyau par defaut, mots de passe faibles facilitent une compromission locale."
+    vraisemblance: 3
+    impact: 3
+    criticite: 9
+    traitement: reduire
+    controles: ["CTL-HRD-01"]
+    validation: []
+    residuel:
+      vraisemblance: 1
+      impact: 3
+      criticite: 3
+    proprietaire: "NMAR"
+
+  - id: R10
+    titre: "Perte ou falsification des preuves d'audit"
+    source: "Exigence loi 05-20 (demonstration de la maitrise des configurations)"
+    menace_stride: "Repudiation, Tampering"
+    actif: "Rapports de scan, journaux d'approbation"
+    scenario: "Les preuves d'un deploiement sont modifiees ou supprimees apres coup ; l'entreprise ne peut plus demontrer sa conformite a l'auditeur."
+    vraisemblance: 2
+    impact: 3
+    criticite: 6
+    traitement: reduire
+    controles: ["CTL-GOV-01", "CTL-GOV-02"]
+    validation: ["S1", "S2", "S3", "S4", "S5"]
+    residuel:
+      vraisemblance: 1
+      impact: 2
+      criticite: 2
+    proprietaire: "LAGRINI"
+
+  - id: R11
+    titre: "Fuite de donnees vers l'assistant IA"
+    source: "Integration d'un modele de langage dans le pipeline"
+    menace_stride: "Information disclosure"
+    actif: "Plans Terraform, rapports de scan"
+    scenario: "Des secrets ou des adresses internes sont envoyes a un service d'IA externe."
+    vraisemblance: 2
+    impact: 3
+    criticite: 6
+    traitement: reduire
+    controles: ["CTL-SEC-01"]
+    note: "Traitement : modele local Ollama (aucune donnee ne quitte la zone Z6) et redaction des champs sensibles avant tout appel ; l'IA n'a jamais de pouvoir de decision sur le deploiement."
+    validation: []
+    residuel:
+      vraisemblance: 1
+      impact: 1
+      criticite: 1
+    proprietaire: "LAGRINI"

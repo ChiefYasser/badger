@@ -1,0 +1,31 @@
+{
+  "alerte": "[BADGER] derive detectee (1) lab",
+  "recu_le": "2026-11-16T02:03:44Z",
+  "rapport": {
+    "fonction": "drift-detector",
+    "environnement": "lab",
+    "horodatage_utc": "2026-11-16T02:03:42Z",
+    "ressources_verifiees": 6,
+    "ecarts": [
+      {
+        "type": "aws_security_group",
+        "id": "sg-a7e55311a9957c783",
+        "nom": "badger-lab-sg-app",
+        "ecart": "port d'administration ouvert a Internet (22-22)",
+        "controle": "CTL-NET-01",
+        "gravite": "critique"
+      }
+    ],
+    "nombre_ecarts": 1,
+    "controle": "CTL-DRF-01"
+  },
+  "enrichissement": {
+    "classification": "securite",
+    "gravite": "critique",
+    "explication": "Le port 22 est ouvert à Internet, ce qui peut permettre à des attaquants d'accéder à des systèmes vulnérables. Il est crucial de fermer ce port.",
+    "action": "Fermez le port 22 dans le groupe de sécurité AWS.",
+    "latence_secondes": 60.7,
+    "modele": "qwen2.5:3b"
+  },
+  "decision_automatique": false
+}

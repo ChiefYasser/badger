@@ -1,0 +1,4 @@
+---
+node_exporter_version: "1.9.1"
+# FR : collecteur Prometheus (k3s-cloud), tunnel, zone CI. / EN : Prometheus collector (k3s-cloud), tunnel, CI zone.
+node_exporter_allowed_cidrs: ["10.20.2.10/32", "10.99.0.0/30", "10.42.0.0/16", "10.10.10.254/32", "10.20.2.254/32"]

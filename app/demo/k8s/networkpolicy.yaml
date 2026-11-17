@@ -1,0 +1,62 @@
+# FR : Politiques reseau de l'espace de noms : refus par defaut, puis autorisation explicite de
+#      l'ingress vers l'application et de l'application vers la base on-premise (5432 via le tunnel),
+#      Vault (8200) et le DNS du cluster. Zones Z1, Z2 et Z5 du plan d'adressage.
+# EN : Namespace network policies: default deny, then explicit allow from the ingress to the app and
+#      from the app to the on-premise database (5432 through the tunnel), Vault (8200) and cluster DNS.
+#      Zones Z1, Z2 and Z5 of the addressing plan.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: badger-demo
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: badger-demo
+  namespace: badger-demo
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: badger-demo
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.10.20.10/32
+      ports:
+        - port: 5432
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vault
+      ports:
+        - port: 8200
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
