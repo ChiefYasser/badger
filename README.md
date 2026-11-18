@@ -25,4 +25,6 @@ create a subdomain of my own personel domaine in cloudflare  : <img width="1920"
 testing the resolving of the dns : but later we gon put the real ip of the sever <img width="637" height="857" alt="image" src="https://github.com/user-attachments/assets/05568fb9-7320-4a38-a28f-f81dcd5a3ca2" />
 
 the pipeline architecutre for now : <img width="1600" height="900" alt="image" src="https://github.com/user-attachments/assets/cda3cc30-b7bf-4c32-a041-170cf07c18d5" />
+diagram gant planning and stuff also check the projects section to see the backlogs and tasks : <img width="1600" height="755" alt="image" src="https://github.com/user-attachments/assets/e4b28963-d6c3-47d6-94c4-e0a4cec6384f" />
+
 
