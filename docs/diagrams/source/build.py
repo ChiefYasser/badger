@@ -49,7 +49,7 @@ def title(main, sub):
 
 
 def pipeline():
-    s = [title("BADGER - DevSecOps Pipeline for Agent Skills", "Every change to a skill is scanned, tested, signed and approved before release")]
+    s = [title("BADGER - SecDevOps Pipeline for Agent Skills", "Every change to a skill is scanned, tested, signed and approved before release")]
     s += [box(570, 104, 460, 62, "#eef4ff", "#9dbbe8"), logo("githubactions", 592, 114, 42),
           text(820, 143, "Orchestrated by GitHub Actions", 20, 600)]
     s.append(box(40, 195, 1520, 295, "#f8fafc", "#dbe3ee", 18))
@@ -70,7 +70,7 @@ def pipeline():
 
     top = [(["github"], ["Developer Push"]), (["gitleaks"], ["Secret Scan", "Gitleaks"]),
            (["semgrep", "trivy"], ["Code and Dependencies", "Semgrep, Trivy"]),
-           (["opa"], ["Policy Check", "OPA / Conftest"]), (["flask"], ["Skill Tests", "Vulnerable sample project"])]
+           (["opa"], ["Policy-as-Code", "OPA / Conftest"]), (["flask"], ["Skill Tests", "Vulnerable sample project"])]
     for i, (logos, lines) in enumerate(top):
         x = 62 + i * 303
         s.append(step(x, 240, 248, i + 1, logos, lines))
@@ -163,7 +163,7 @@ def infrastructure():
 
 GANTT = [
     ("Research", "#2e6fd0", [
-        ("State of the art: DevSecOps and Policy-as-Code", 0, 1.6, []),
+        ("State of the art: SecDevOps and Policy-as-Code", 0, 1.6, []),
         ("Study of agent skills, ISO 27001 and CIS", 0.4, 2, []),
     ]),
     ("Conception", "#0e9a9a", [

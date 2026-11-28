@@ -28,7 +28,7 @@ testing the resolving of the dns : but later we gon put the real ip of the sever
 
 ## What we build
 
-BADGER is a set of **cybersecurity agent skills** and the **DevSecOps pipeline that ships them safely**.
+BADGER is a set of **cybersecurity agent skills** and the **SecDevOps, Policy-as-Code pipeline that ships them safely**.
 
 | Skill | What it does | Output |
 |---|---|---|

@@ -5,7 +5,7 @@ Weeks are relative and match the [project plan](diagrams/gantt.png).
 
 | ID | Epic | Task | Done when | Priority | Weeks |
 |---|---|---|---|---|---|
-| B01 | Research | State of the art: DevSecOps and Policy-as-Code | Sources are cited and tools compared | P1 | 1-2 |
+| B01 | Research | State of the art: SecDevOps and Policy-as-Code | Sources are cited and tools compared | P1 | 1-2 |
 | B02 | Research | Study agent skills, ISO 27001 and CIS | Notes list what each skill can and cannot assess | P1 | 1-2 |
 | B03 | Conception | Requirements and scope | Requirements and exclusions are written down | P1 | 2 |
 | B04 | Conception | Architecture and threat model | Diagrams and threats include malicious skills and scanned code | P1 | 2-3 |
