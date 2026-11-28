@@ -1,0 +1,167 @@
+name: BADGER pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  secrets:
+    name: "1. Secret scan (Gitleaks)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Scan the history of this branch
+        run: >
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1
+          git --redact --no-banner --log-opts=HEAD /repo
+
+  analysis:
+    name: "2. Code and dependencies (Semgrep, Trivy)"
+    needs: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Semgrep
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src
+          semgrep/semgrep:1.140.0
+          semgrep scan --config p/default --error --metrics=off
+      - name: Trivy
+        run: >
+          docker run --rm -v "$PWD:/src" aquasec/trivy:0.67.2
+          fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /src
+
+  policy:
+    name: "3. Policy-as-Code (OPA, Conftest)"
+    needs: analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the workflows against our rules
+        run: >
+          docker run --rm -v "$PWD:/project" openpolicyagent/conftest:v0.63.0
+          test --policy policies .github/workflows
+
+  tests:
+    name: "4. Tests"
+    needs: policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Site tests
+        run: python3 tests/check_site.py site
+      - name: Check the server setup script
+        run: bash -n deploy/setup-vps.sh
+
+  package:
+    name: "5. Package, SBOM, signature"
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build the release archive
+        run: |
+          mkdir -p release build
+          cp -r site/. build/
+          echo "$GITHUB_SHA" > build/version.txt
+          tar -C build -czf release/badger-site.tar.gz .
+          (cd release && sha256sum badger-site.tar.gz > SHA256SUMS)
+      - name: SBOM (Syft)
+        run: >
+          docker run --rm -v "$PWD:/w" anchore/syft:v1.33.0
+          scan dir:/w/build -o spdx-json=/w/release/sbom.spdx.json
+      # Keyless signing writes the repository name to a PUBLIC transparency log,
+      # so it only runs when the repository variable COSIGN_KEYLESS is "true".
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        if: vars.COSIGN_KEYLESS == 'true' && github.event_name != 'pull_request'
+      - name: Sign (Cosign)
+        if: vars.COSIGN_KEYLESS == 'true' && github.event_name != 'pull_request'
+        run: cosign sign-blob --yes --bundle release/badger-site.sigstore.json release/badger-site.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  staging:
+    name: "6. Staging smoke test"
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: release
+      - name: Serve the release in a throwaway Nginx and check it
+        run: |
+          (cd release && sha256sum -c SHA256SUMS)
+          mkdir www && tar -C www -xzf release/badger-site.tar.gz
+          docker run -d --name staging -p 8088:80 -v "$PWD/www:/usr/share/nginx/html:ro" nginx:1.29-alpine
+          sleep 3
+          curl -fsS http://127.0.0.1:8088/ | grep -q "<title>BADGER"
+          for f in style.css app.js hero.js assets/hero.mp4 assets/mark.png; do curl -fsS -o /dev/null "http://127.0.0.1:8088/$f"; done
+          test "$(curl -fsS http://127.0.0.1:8088/version.txt)" = "$GITHUB_SHA"
+
+  production:
+    name: "7. Production (VPS)"
+    needs: staging
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Add required reviewers to this environment to get a manual approval gate.
+    environment:
+      name: production
+      url: https://badger.snmi.sarl
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: release
+      - name: Deploy
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ]; then
+            echo "::error::Add the secrets VPS_HOST, VPS_SSH_KEY and VPS_KNOWN_HOSTS, then re-run this job."
+            exit 1
+          fi
+          (cd release && sha256sum -c SHA256SUMS)
+          mkdir www && tar -C www -xzf release/badger-site.tar.gz
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy
+          rsync -rltz --delete --chmod=D755,F644 -e "ssh -i $HOME/.ssh/deploy -o IdentitiesOnly=yes" www/ "badger-ci@$VPS_HOST:./"
+      - name: Verify the live site
+        run: |
+          for i in 1 2 3 4 5 6; do
+            live="$(curl -fsS -m 20 "https://badger.snmi.sarl/version.txt?run=$GITHUB_RUN_ID-$i" || true)"
+            [ "$live" = "$GITHUB_SHA" ] && echo "Live: $live" && exit 0
+            sleep 10
+          done
+          echo "::error::The live site does not show this commit."
+          exit 1

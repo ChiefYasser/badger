@@ -47,6 +47,8 @@ def main():
         for url in urls:
             try:
                 request = urllib.request.Request(url, headers={"User-Agent": "diagram-builder"})
+                # Fixed https addresses defined above, no user input.
+                # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
                 data = urllib.request.urlopen(request, timeout=20).read()
             except OSError:
                 continue
@@ -62,6 +64,8 @@ def main():
         if target.exists() or (OUT / f"{name}.svg").exists():
             continue
         request = urllib.request.Request(f"https://github.com/{org}.png?size=200", headers={"User-Agent": "diagram-builder"})
+        # Fixed https addresses defined above, no user input.
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         data = urllib.request.urlopen(request, timeout=20).read()
         if data.startswith((bytes.fromhex("89504e47"), bytes.fromhex("ffd8ff"))):
             target.write_bytes(data)
