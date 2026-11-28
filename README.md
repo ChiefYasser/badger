@@ -35,62 +35,32 @@ BADGER is a set of **cybersecurity agent skills** and the **DevSecOps pipeline t
 | `security-audit` | Reads a codebase, runs scanners, explains and ranks the findings | `audit.md` |
 | `grc-iso27001` | Maps findings and repository evidence to ISO/IEC 27001 Annex A controls (gap assessment, not certification) | `compliance.md` |
 
+## Tools
+
+| Area | Tools |
+|---|---|
+| Source and CI | <img src="docs/diagrams/logos/github.svg" alt="GitHub" title="GitHub" width="34" height="34"> GitHub &nbsp; <img src="docs/diagrams/logos/githubactions.svg" alt="GitHub Actions" title="GitHub Actions" width="34" height="34"> GitHub Actions |
+| Security scans and policies | <img src="docs/diagrams/logos/gitleaks.png" alt="Gitleaks" title="Gitleaks" width="34" height="34"> Gitleaks &nbsp; <img src="docs/diagrams/logos/semgrep.png" alt="Semgrep" title="Semgrep" width="34" height="34"> Semgrep &nbsp; <img src="docs/diagrams/logos/trivy.svg" alt="Trivy" title="Trivy" width="34" height="34"> Trivy &nbsp; <img src="docs/diagrams/logos/opa.png" alt="OPA / Conftest" title="OPA / Conftest" width="34" height="34"> OPA / Conftest |
+| Supply chain | <img src="docs/diagrams/logos/syft.png" alt="Syft (Anchore)" title="Syft (Anchore)" width="34" height="34"> Syft (Anchore) &nbsp; <img src="docs/diagrams/logos/sigstore.png" alt="Sigstore Cosign" title="Sigstore Cosign" width="34" height="34"> Sigstore Cosign |
+| Infrastructure | <img src="docs/diagrams/logos/cloudflare.svg" alt="Cloudflare" title="Cloudflare" width="34" height="34"> Cloudflare &nbsp; <img src="docs/diagrams/logos/ubuntu.svg" alt="Ubuntu" title="Ubuntu" width="34" height="34"> Ubuntu &nbsp; <img src="docs/diagrams/logos/k3s.svg" alt="k3s" title="k3s" width="34" height="34"> k3s &nbsp; <img src="docs/diagrams/logos/kubernetes.svg" alt="Kubernetes" title="Kubernetes" width="34" height="34"> Kubernetes &nbsp; <img src="docs/diagrams/logos/nginx.svg" alt="Nginx" title="Nginx" width="34" height="34"> Nginx &nbsp; <img src="docs/diagrams/logos/terraform.svg" alt="Terraform" title="Terraform" width="34" height="34"> Terraform &nbsp; <img src="docs/diagrams/logos/ansible.svg" alt="Ansible" title="Ansible" width="34" height="34"> Ansible |
+| Secrets, admission and monitoring | <img src="docs/diagrams/logos/vault.svg" alt="Vault" title="Vault" width="34" height="34"> Vault &nbsp; <img src="docs/diagrams/logos/kyverno.svg" alt="Kyverno" title="Kyverno" width="34" height="34"> Kyverno &nbsp; <img src="docs/diagrams/logos/prometheus.svg" alt="Prometheus" title="Prometheus" width="34" height="34"> Prometheus &nbsp; <img src="docs/diagrams/logos/grafana.svg" alt="Grafana" title="Grafana" width="34" height="34"> Grafana &nbsp; <img src="docs/diagrams/logos/loki.svg" alt="Loki" title="Loki" width="34" height="34"> Loki |
+| Backup | <img src="docs/diagrams/logos/proxmox.svg" alt="Proxmox" title="Proxmox" width="34" height="34"> Proxmox &nbsp; <img src="docs/diagrams/logos/wireguard.svg" alt="WireGuard" title="WireGuard" width="34" height="34"> WireGuard |
+
 ## Pipeline architecture
 
-```mermaid
-flowchart LR
-    dev[Developer push] --> secrets[Gitleaks]
-    secrets --> sast[Semgrep and Trivy]
-    sast --> policy[OPA / Conftest<br/>skill rules]
-    policy --> tests[Skill tests on a<br/>vulnerable sample project]
-    tests --> pack[Package, SBOM<br/>and signature]
-    pack --> staging[Deploy catalog<br/>to staging]
-    staging --> gate{Manual approval}
-    gate --> prod[Production]
-```
+![BADGER pipeline](docs/diagrams/pipeline.png)
 
 ## Infrastructure
 
-```mermaid
-flowchart TB
-    users[Users and developers] -->|HTTPS| cf[Cloudflare<br/>DNS, CDN, WAF]
-    cf --> ingress
-    subgraph vps[LWS VPS, Ubuntu, k3s]
-        ingress[Ingress] --> catalog[Skills catalog website]
-        platform[Vault, Kyverno]
-        obs[Prometheus, Grafana, Loki]
-    end
-    subgraph onprem[Proxmox, on-premises]
-        backup[Backup VM<br/>encrypted storage]
-    end
-    backup -->|pulls backups over WireGuard| vps
-```
+![BADGER infrastructure](docs/diagrams/infrastructure.png)
 
 Terraform manages Cloudflare and Proxmox. Ansible configures the VPS.
 
 ## Planning
 
-```mermaid
-gantt
-    title BADGER plan
-    dateFormat YYYY-MM-DD
-    axisFormat %d %b
-    section Skills
-    security-audit skill           :s1, 2026-11-30, 7d
-    Vulnerable sample and tests    :s2, after s1, 5d
-    grc-iso27001 skill             :s3, after s1, 7d
-    section Pipeline
-    Scans and policies             :p1, 2026-11-30, 7d
-    Package, SBOM and signature    :p2, after s2, 4d
-    section Infrastructure
-    VPS, k3s and Cloudflare        :i1, 2026-12-07, 7d
-    Catalog website and deployment :i2, after i1, 5d
-    Proxmox, WireGuard and backups :i3, after i1, 7d
-    Vault, Kyverno and monitoring  :i4, after i2, 5d
-    section Delivery
-    End-to-end tests and demo      :d1, 2026-12-19, 4d
-    Report and defense slides      :d2, 2026-12-14, 14d
-```
+![BADGER project plan](docs/diagrams/gantt.png)
+
+The diagrams are generated by `python docs/diagrams/source/build.py`.
 
 The task list is in [docs/backlog.md](docs/backlog.md).
 
