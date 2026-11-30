@@ -1,4 +1,4 @@
-// Interactions: nav colour, scroll reveals, skill inspector, pipeline gates.
+// Interactions: nav colour, scroll reveals, skill inspector.
 (function () {
   "use strict";
 
@@ -91,64 +91,109 @@
     });
   }
 
-  // ---------------------------------------------------------------- pipeline gates
-  var gates = document.querySelector("[data-gates]");
-  if (gates) {
-    var steps = Array.prototype.slice.call(gates.querySelectorAll("[data-gate]"));
-    var beam = gates.querySelector("[data-beam]");
-    var cmd = gates.querySelector("[data-console-cmd]");
-    var out = gates.querySelector("[data-console-out]");
-    var breaker = gates.querySelector("[data-break]");
-    var FAIL = 3;
-    var active = 0, timer = null, userDriven = false;
-
-    function show(index) {
-      var broken = breaker.checked;
-      var stop = broken ? Math.min(index, FAIL) : index;
-      active = stop;
-      steps.forEach(function (s, i) {
-        s.classList.toggle("done", i < stop);
-        s.classList.toggle("active", i === stop);
-        s.classList.toggle("failed", broken && i === FAIL && stop === FAIL);
-        s.classList.toggle("locked", broken && i > FAIL);
+  // ---------------------------------------------------------------- study: tabs, cost chart, problems
+  var study = document.querySelector("[data-tabs]");
+  if (study) {
+    var studyTabs = Array.prototype.slice.call(study.querySelectorAll('[role="tab"]'));
+    var openTab = function (tab, focus) {
+      studyTabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
       });
-      var step = steps[stop];
-      var failed = broken && stop === FAIL;
-      gates.classList.toggle("is-failed", failed);
-      beam.style.transform = "scaleX(" + (stop + 1) / steps.length + ")";
-      cmd.textContent = "$ " + step.dataset.run;
-      out.textContent = failed ? "[✗] " + step.dataset.fail : "[✓] " + step.dataset.ok;
-    }
-
-    function stopAuto() { clearInterval(timer); timer = null; }
-    function startAuto() {
-      stopAuto();
-      if (reduced || userDriven) return;
-      timer = setInterval(function () {
-        var last = breaker.checked ? FAIL : steps.length - 1;
-        show(active >= last ? 0 : active + 1);
-      }, 2200);
-    }
-
-    steps.forEach(function (step, i) {
-      function take() { userDriven = true; stopAuto(); show(i); }
-      step.addEventListener("click", take);
-      step.addEventListener("mouseenter", take);
-      step.addEventListener("focus", take);
-    });
-    breaker.addEventListener("change", function () {
-      userDriven = false;
-      show(0);
-      startAuto();
+      if (focus) tab.focus();
+    };
+    studyTabs.forEach(function (tab, i) {
+      tab.addEventListener("click", function () { openTab(tab); });
+      tab.addEventListener("keydown", function (event) {
+        var step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (step) { event.preventDefault(); openTab(studyTabs[(i + step + studyTabs.length) % studyTabs.length], true); }
+      });
     });
 
-    show(0);
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        if (entries[0].isIntersecting) startAuto(); else stopAuto();
-      }, { threshold: 0.4 }).observe(gates);
-    } else {
-      startAuto();
-    }
+    var chart = study.querySelector("[data-chart]");
+    var cursor = chart.querySelector("[data-cursor]");
+    var rule = cursor.querySelector("line");
+    var tip = cursor.querySelector("[data-tip]");
+    var tipLines = tip.querySelectorAll("text");
+    var readout = study.querySelector("[data-readout]");
+    var d = chart.dataset;
+    var left = +d.left, right = +d.right, top = +d.top, bottom = +d.bottom, max = +d.max, ymax = +d.ymax;
+
+    // Phones drop the end-of-line labels (a legend replaces them), so the plot can use the full width.
+    var narrow = window.matchMedia("(max-width: 734px)");
+    var fit = function () { chart.setAttribute("viewBox", narrow.matches ? "0 0 650 440" : "0 0 800 440"); };
+    narrow.addEventListener("change", fit);
+    fit();
+
+    var show = function (event) {
+      var point = new DOMPoint(event.clientX, event.clientY).matrixTransform(chart.getScreenCTM().inverse());
+      var c = Math.round(Math.min(Math.max((point.x - left) / (right - left), 0), 1) * max);
+      var at = left + (right - left) * c / max;
+      var values = { standard: 7 + Math.max(2 * c, 1), quick: 6 + Math.max(c, 1), badger: 1 };
+      rule.setAttribute("x1", at);
+      rule.setAttribute("x2", at);
+      Object.keys(values).forEach(function (key) {
+        var dot = cursor.querySelector('[data-dot="' + key + '"]');
+        dot.setAttribute("cx", at);
+        dot.setAttribute("cy", bottom - (bottom - top) * values[key] / ymax);
+      });
+      [c + (c === 1 ? " finding" : " findings"), "Standard: " + values.standard + " calls", "Quick: " + values.quick + " calls", "BADGER target: 1"]
+        .forEach(function (text, i) { tipLines[i].textContent = text; });
+      cursor.removeAttribute("hidden");
+      var box = tip.querySelector("rect");
+      var widest = Math.max.apply(null, Array.prototype.map.call(tipLines, function (t) { return t.getComputedTextLength(); }));
+      var size = parseFloat(getComputedStyle(tipLines[0]).fontSize);
+      var width = widest + 20, height = size * 1.35 * 4 + 12;
+      box.setAttribute("width", width);
+      box.setAttribute("height", height);
+      tipLines.forEach(function (t, i) { t.setAttribute("y", 6 + size * 1.35 * (i + 1) - size * .3); });
+      var x = at + 12 + width > right ? at - 12 - width : at + 12;
+      tip.setAttribute("transform", "translate(" + x + " " + (top + 8) + ")");
+      readout.textContent = c + " findings: standard " + values.standard + " calls, quick " + values.quick + ", BADGER target 1";
+    };
+    chart.addEventListener("pointermove", show);
+    chart.addEventListener("pointerdown", show);
+    chart.addEventListener("pointerleave", function (event) {
+      if (event.pointerType !== "touch") cursor.setAttribute("hidden", "");
+    });
+
+    var explain = study.querySelector("[data-explain]");
+    var problems = Array.prototype.slice.call(study.querySelectorAll("[data-problem]"));
+    problems.forEach(function (button, i) {
+      if (i === 0) button.setAttribute("aria-pressed", "true");
+      button.addEventListener("click", function () {
+        problems.forEach(function (b) { b.setAttribute("aria-pressed", b === button ? "true" : "false"); });
+        explain.textContent = "";
+        var lead = document.createElement("b");
+        lead.textContent = "Notes: ";
+        var name = document.createElement("i");
+        name.textContent = button.textContent + ". ";
+        explain.append(lead, name, button.dataset.problem);
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- Policy-as-Code gate
+  var policy = document.querySelector("[data-policy]");
+  if (policy) {
+    var cases = Array.prototype.slice.call(policy.querySelectorAll("[data-case]"));
+    var inputView = policy.querySelector("[data-input-view]");
+    var verdictView = policy.querySelector("[data-verdict-view]");
+    var submit = function (button) {
+      var denied = button.dataset.verdict === "DENY";
+      cases.forEach(function (b) { b.setAttribute("aria-pressed", b === button ? "true" : "false"); });
+      inputView.textContent = button.dataset.input;
+      verdictView.className = "verdict " + (denied ? "deny" : "allow");
+      verdictView.querySelector("strong").textContent = button.dataset.verdict;
+      verdictView.querySelector("span").textContent = button.dataset.message;
+      policy.classList.toggle("denied", denied);
+      policy.querySelectorAll("[data-rule]").forEach(function (row) {
+        row.classList.toggle("hit", row.dataset.rule === button.dataset.fires && button.dataset.fires !== "0");
+      });
+    };
+    cases.forEach(function (b) { b.addEventListener("click", function () { submit(b); }); });
+    submit(cases.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })[0]);
   }
 })();
