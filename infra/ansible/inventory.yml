@@ -1,0 +1,11 @@
+---
+# The server address is not committed: Cloudflare hides it, so it stays in your shell.
+#   export BADGER_VPS_HOST=<server address>
+all:
+  children:
+    badger_vps:
+      hosts:
+        vps:
+          ansible_host: "{{ lookup('env', 'BADGER_VPS_HOST') }}"
+          ansible_user: badger
+          ansible_python_interpreter: /usr/bin/python3

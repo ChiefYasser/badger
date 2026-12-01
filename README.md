@@ -89,3 +89,49 @@ This first attempt ran the Windows commands on the server itself. The key for au
 ### 5. Add the VPS credentials to GitHub Actions secrets
 
 ![Repository secrets in GitHub](docs/screenshots/05-github-secrets.png)
+
+## Protecting the server before infrastructure changes
+
+The VPS also hosts another application. Before installing k3s, we secured a way back in case a change breaks it.
+
+### 6. Create a snapshot
+
+A snapshot freezes the complete state of the server at one moment, so it can be rolled back from the LWS panel. This is the creation of the checkpoint.
+
+![Creating a snapshot in the LWS panel](docs/screenshots/06-lws-snapshot.png)
+
+### 7. Check the server backups
+
+The LWS panel lists the available disk backups that can be restored. The most recent one shown is from 1 December 2026.
+
+![Available server backups in the LWS panel](docs/screenshots/07-lws-backups.png)
+
+Restoring a snapshot or a backup returns the whole server, including the other application's data, to that moment.
+
+## Configuring the server with Ansible
+
+We run Ansible from **WSL** on our own machine. The playbooks and their safety checks are in [infra/ansible/](infra/ansible/).
+
+The server address is not committed. Set it in each new shell, then copy the files out of the Windows folder (Ansible ignores a configuration file in a folder that everyone can write to) and test the connection:
+
+```bash
+export BADGER_VPS_HOST=<server address>
+rm -rf ~/badger-ansible && cp -r /mnt/c/Users/DELL/Desktop/pfa/infra/ansible ~/badger-ansible
+cd ~/badger-ansible
+ansible badger_vps -m ping
+```
+
+Result on 1 December 2026, with Ansible core 2.19:
+
+```
+vps | SUCCESS => {
+    "changed": false,
+    "ping": "pong"
+}
+```
+
+The next step is a dry run of the k3s installation, which changes nothing:
+
+```bash
+ansible-playbook k3s.yml -K --check --diff
+```

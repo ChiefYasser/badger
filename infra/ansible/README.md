@@ -1,0 +1,32 @@
+# Ansible: k3s on the shared VPS
+
+`k3s.yml` installs k3s next to the sites already running on the server.
+
+- The host Nginx keeps ports 80 and 443: Traefik and the service load balancer are disabled.
+- No public port is opened. The firewall only allows the cluster's internal networks.
+- Memory is reserved for the system and the Docker application.
+- Both websites and the running containers are checked before and after. If a first installation
+  fails a check, k3s is stopped.
+
+## Run it from Linux or WSL
+
+```bash
+sudo apt update && sudo apt install -y ansible            # includes community.general
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519                # only if you have no key yet
+export BADGER_VPS_HOST=<server address>
+ssh-copy-id badger@"$BADGER_VPS_HOST"
+
+# Ansible ignores ansible.cfg in a world-writable folder, so copy the files out of /mnt/c.
+rm -rf ~/badger-ansible && cp -r /mnt/c/Users/<you>/Desktop/pfa/infra/ansible ~/badger-ansible
+cd ~/badger-ansible
+
+ansible badger_vps -m ping
+ansible-playbook k3s.yml -K --check --diff                # dry run, changes nothing
+ansible-playbook k3s.yml -K                               # install
+```
+
+`-K` asks for the `badger` sudo password.
+
+## Remove k3s
+
+On the server: `sudo /usr/local/bin/k3s-uninstall.sh`

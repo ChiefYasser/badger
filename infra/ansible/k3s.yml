@@ -1,0 +1,199 @@
+---
+# Installs k3s on the BADGER VPS, which also runs another site (quarawain.com) in Docker.
+# Rules: never touch the other site, open no new public port, and undo the install if either
+# website or any running container changes.
+#
+#   Dry run : ansible-playbook k3s.yml -K --check --diff
+#   Install : ansible-playbook k3s.yml -K
+- name: Install k3s next to the existing sites
+  hosts: badger_vps
+  become: true
+  gather_facts: true
+
+  vars:
+    k3s_version: "v1.37.2+k3s1"
+    # SHA-256 of install.sh at that tag, so a changed script is refused.
+    k3s_installer_sha256: "ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b"
+    k3s_release: "{{ k3s_version | replace('+', '%2B') }}"
+    pod_cidr: "10.42.0.0/16"
+    service_cidr: "10.43.0.0/16"
+    # Memory kept away from Kubernetes for the system and the Docker application.
+    reserved_memory: "3584Mi"
+    watched_sites: [quarawain.com, badger.snmi.sarl]
+
+  tasks:
+    # ------------------------------------------------------------ before: read only
+    - name: Check whether k3s is already installed
+      ansible.builtin.stat:
+        path: /etc/systemd/system/k3s.service
+      register: k3s_unit
+
+    - name: Check the system is the one we planned for
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['architecture'] == 'x86_64'
+          - k3s_unit.stat.exists or ansible_facts['memory_mb']['nocache']['free'] > 2000
+        fail_msg: "Unexpected system, or less than 2 GB of memory available. Nothing was changed."
+
+    - name: Read the network routes
+      ansible.builtin.command: ip -4 route
+      register: routes
+      changed_when: false
+      check_mode: false
+
+    - name: Make sure the cluster networks are not already in use
+      ansible.builtin.assert:
+        that: not (routes.stdout is search('(^|\s)10\.4[23]\.'))
+        fail_msg: "10.42.x or 10.43.x is already routed on this server. Nothing was changed."
+      when: not k3s_unit.stat.exists
+
+    - name: Record how each website answers
+      ansible.builtin.command: >-
+        curl -s -o /dev/null -m 20 -w '%{http_code}'
+        --resolve {{ item }}:443:127.0.0.1 https://{{ item }}/
+      loop: "{{ watched_sites }}"
+      register: sites_before
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Record the running containers
+      ansible.builtin.command: docker ps --format '{{ '{{' }}.Names{{ '}}' }}' --filter status=running
+      register: containers_before
+      changed_when: false
+      check_mode: false
+
+    - name: Show the starting state
+      ansible.builtin.debug:
+        msg:
+          - "Websites: {{ dict(watched_sites | zip(sites_before.results | map(attribute='stdout'))) }}"
+          - "Containers: {{ containers_before.stdout_lines | sort }}"
+
+    # ------------------------------------------------------------ install, with rollback
+    - name: Install k3s and verify that nothing else changed
+      block:
+        - name: Let pods and services talk through the firewall (no public port is opened)
+          community.general.ufw:
+            rule: allow
+            from_ip: "{{ item }}"
+            comment: "k3s internal"
+          loop: ["{{ pod_cidr }}", "{{ service_cidr }}"]
+
+        - name: Create the k3s configuration folder
+          ansible.builtin.file:
+            path: /etc/rancher/k3s
+            state: directory
+            mode: "0755"
+
+        - name: Write the k3s configuration
+          ansible.builtin.copy:
+            dest: /etc/rancher/k3s/config.yaml
+            mode: "0600"
+            content: |
+              # Managed by Ansible (infra/ansible/k3s.yml)
+              # The host Nginx keeps ports 80 and 443, so no Traefik and no service load balancer.
+              disable:
+                - traefik
+                - servicelb
+              cluster-cidr: {{ pod_cidr }}
+              service-cidr: {{ service_cidr }}
+              secrets-encryption: true
+              write-kubeconfig-mode: "0600"
+              kubelet-arg:
+                - "system-reserved=memory={{ reserved_memory }},cpu=500m"
+                - "eviction-hard=memory.available<500Mi,nodefs.available<10%"
+          register: k3s_config
+
+        - name: Download the k3s binary and check it against the release checksums
+          ansible.builtin.get_url:
+            url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_release }}/k3s"
+            checksum: "sha256:https://github.com/k3s-io/k3s/releases/download/{{ k3s_release }}/sha256sum-amd64.txt"
+            dest: /usr/local/bin/k3s
+            mode: "0755"
+            timeout: 120
+          register: k3s_binary
+
+        - name: Download the install script and check it
+          ansible.builtin.get_url:
+            url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_release }}/install.sh"
+            checksum: "sha256:{{ k3s_installer_sha256 }}"
+            dest: /usr/local/sbin/k3s-install.sh
+            mode: "0700"
+
+        - name: Create and start the k3s service
+          ansible.builtin.command: /usr/local/sbin/k3s-install.sh
+          environment:
+            INSTALL_K3S_SKIP_DOWNLOAD: "true"
+            INSTALL_K3S_VERSION: "{{ k3s_version }}"
+          args:
+            creates: /etc/systemd/system/k3s.service
+
+        - name: Restart k3s when its configuration or binary changed
+          ansible.builtin.systemd:
+            name: k3s
+            state: restarted
+          when:
+            - k3s_unit.stat.exists
+            - k3s_config is changed or k3s_binary is changed
+            - not ansible_check_mode
+
+        - name: Wait until the node is ready
+          ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout=30s
+          register: node_ready
+          until: node_ready.rc == 0
+          retries: 10
+          delay: 10
+          changed_when: false
+          when: not ansible_check_mode
+
+        - name: Check each website still answers as before
+          ansible.builtin.command: >-
+            curl -s -o /dev/null -m 20 -w '%{http_code}'
+            --resolve {{ item.item }}:443:127.0.0.1 https://{{ item.item }}/
+          loop: "{{ sites_before.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+          register: sites_after
+          until: sites_after.stdout == item.stdout
+          retries: 6
+          delay: 10
+          changed_when: false
+          check_mode: false
+
+        - name: Read the running containers again
+          ansible.builtin.command: docker ps --format '{{ '{{' }}.Names{{ '}}' }}' --filter status=running
+          register: containers_after
+          changed_when: false
+          check_mode: false
+
+        - name: Check no container stopped
+          ansible.builtin.assert:
+            that: containers_before.stdout_lines | difference(containers_after.stdout_lines) | length == 0
+            fail_msg: "Stopped containers: {{ containers_before.stdout_lines | difference(containers_after.stdout_lines) }}"
+
+        - name: Show the result
+          ansible.builtin.debug:
+            msg: "k3s {{ k3s_version }} is ready. Websites and containers are unchanged."
+          when: not ansible_check_mode
+
+      rescue:
+        # Only a first installation is undone automatically.
+        - name: Stop k3s and remove its network rules
+          ansible.builtin.command: /usr/local/bin/k3s-killall.sh
+          when: not k3s_unit.stat.exists
+          failed_when: false
+          changed_when: true
+
+        - name: Keep k3s from starting at boot
+          ansible.builtin.systemd:
+            name: k3s
+            enabled: false
+          when: not k3s_unit.stat.exists
+          failed_when: false
+
+        - name: Report the failure
+          ansible.builtin.fail:
+            msg: >-
+              The step "{{ ansible_failed_task.name }}" failed. On a first installation k3s has been stopped.
+              Check quarawain.com now; the LWS snapshot is the last resort.
