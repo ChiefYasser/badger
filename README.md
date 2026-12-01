@@ -112,6 +112,19 @@ Restoring a snapshot or a backup returns the whole server, including the other a
 
 We run Ansible from **WSL** on our own machine. The playbooks and their safety checks are in [infra/ansible/](infra/ansible/).
 
+### 8. Install Ansible in WSL and give it access to the server
+
+```bash
+sudo apt update && sudo apt install -y ansible
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
+export BADGER_VPS_HOST=<server address>
+ssh-copy-id badger@$BADGER_VPS_HOST
+```
+
+![Installing Ansible in WSL](docs/screenshots/08-ansible-install.png)
+
+### 9. Test the connection
+
 The server address is not committed. Set it in each new shell, then copy the files out of the Windows folder (Ansible ignores a configuration file in a folder that everyone can write to) and test the connection:
 
 ```bash
@@ -130,8 +143,16 @@ vps | SUCCESS => {
 }
 ```
 
-The next step is a dry run of the k3s installation, which changes nothing:
+![Ansible reaching the VPS](docs/screenshots/09-ansible-ping.png)
+
+### 10. Dry run of the k3s installation
+
+A dry run changes nothing on the server. `-K` asks for the sudo password.
 
 ```bash
 ansible-playbook k3s.yml -K --check --diff
 ```
+
+This capture shows the beginning of the run: the system checks passed and the network checks started.
+
+![Beginning of the k3s dry run](docs/screenshots/10-ansible-dry-run.png)
