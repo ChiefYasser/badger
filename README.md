@@ -368,3 +368,33 @@ vps : ok=13  changed=2  unreachable=0  failed=0  skipped=1  rescued=0  ignored=0
 The playbook starts the new pod, checks that it serves the expected version, and only then touches Nginx. The old pod keeps serving until the new one is ready, so visitors see no interruption. After the switch, every file of the site answers `200` with `X-Served-By: badger-k3s`, the other application answers `200`, and a `POST` is still blocked by the WAF with `403`.
 
 **Known limit.** The pipeline still copies the site to `/var/www/badger` (stage 7), but the cluster no longer reads that folder. A new release therefore needs one extra step: put the digest of the new signed image in `files/website.yaml`, the commit it was built from in `website_version` in `website.yml`, and run the playbook. Automating this is a later step.
+
+## Only signed images may run
+
+### 22. Install Kyverno and refuse unsigned images
+
+Kyverno is the guard at the cluster's door. It is installed from a pinned release (1.20.0, checksum checked) with only the admission controller running, to save memory on the shared server. Two policies protect the `badger` namespace:
+
+| Policy | Rule |
+|---|---|
+| `badger-only-our-image` (`ValidatingPolicy`) | only `ghcr.io/chiefyasser/badger-site`, pinned by digest, may run |
+| `badger-signed-images` (`ImageValidatingPolicy`) | that image must be signed with the key of `deploy/cosign.pub` |
+
+```bash
+ansible-playbook kyverno.yml -K
+```
+
+The playbook applies the policies in Audit mode first and checks that the real website image passes. It then switches to Deny and tests both ways: an unsigned image must be refused and the signed one accepted. If a test fails, the policies go back to Audit. The unsigned `nginx` image was refused:
+
+```
+Error from server: admission webhook "vpol.validate.kyverno.svc-fail" denied the request:
+Policy badger-only-our-image failed: Only ghcr.io/chiefyasser/badger-site, pinned by digest,
+may run in this namespace.
+
+PLAY RECAP
+vps : ok=21  changed=6  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0
+```
+
+Both websites kept answering `200` before and after.
+
+**Notes.** Kyverno 1.20 only accepts the CEL policy types, so the older `ClusterPolicy` format was replaced (the first attempt was refused, and the rollback left the cluster as it was). The background, cleanup and reports controllers are switched off, so policy reports are not produced.
