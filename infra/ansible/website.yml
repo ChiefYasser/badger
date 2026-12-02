@@ -16,6 +16,8 @@
     service_ip: 10.43.100.80
     nginx_site: /etc/nginx/sites-available/zz-badger
     nginx_backup: /var/backups/zz-badger.before-k3s
+    # The commit the signed image in files/website.yaml was built from (its version.txt).
+    website_version: "4cec306166dbefa0d4fa53fd306836aeed8bb00e"
 
   tasks:
     # ------------------------------------------------------------ before: read only
@@ -42,12 +44,6 @@
       changed_when: false
       check_mode: false
 
-    - name: Read the version currently published
-      ansible.builtin.command: cat /var/www/badger/version.txt
-      register: version
-      changed_when: false
-      check_mode: false
-
     # ------------------------------------------------------------ start it inside the cluster
     - name: Copy the Kubernetes manifest
       ansible.builtin.copy:
@@ -69,7 +65,7 @@
     - name: Check the cluster serves the published version
       ansible.builtin.command: curl -fsS -m 20 http://{{ service_ip }}/version.txt
       register: from_cluster
-      until: from_cluster.rc == 0 and from_cluster.stdout == version.stdout
+      until: from_cluster.rc == 0 and from_cluster.stdout == website_version
       retries: 6
       delay: 5
       changed_when: false
@@ -108,7 +104,7 @@
             curl -fsS -m 20 -D - --resolve {{ domain }}:443:127.0.0.1 https://{{ domain }}/version.txt
           register: live
           until: >-
-            live.rc == 0 and 'badger-k3s' in live.stdout and version.stdout in live.stdout
+            live.rc == 0 and 'badger-k3s' in live.stdout and website_version in live.stdout
           retries: 6
           delay: 5
           changed_when: false
@@ -127,7 +123,7 @@
 
         - name: Show the result
           ansible.builtin.debug:
-            msg: "{{ domain }} is served by k3s (version {{ version.stdout }}). {{ other_domain }} answers {{ other_after.stdout }}."
+            msg: "{{ domain }} is served by k3s (version {{ website_version }}). {{ other_domain }} answers {{ other_after.stdout }}."
           when: not ansible_check_mode
 
       rescue:

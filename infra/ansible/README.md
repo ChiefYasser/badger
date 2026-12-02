@@ -30,7 +30,10 @@ ansible-playbook k3s.yml -K                               # install
 ## Serve the website from k3s
 
 `website.yml` starts the website in the cluster, checks it, then points the host Nginx at it. The
-previous Nginx file is restored if a check fails, and `quarawain.com` is never edited.
+website runs from the container image the pipeline builds and signs (stage 6b), pinned by digest in
+`files/website.yaml`. To release a new version, put the new digest there and the commit it was built
+from in `website_version` in `website.yml`. The previous Nginx file is restored if a check fails, and
+`quarawain.com` is never edited.
 
 ```bash
 ansible-playbook website.yml -K --check --diff    # dry run
