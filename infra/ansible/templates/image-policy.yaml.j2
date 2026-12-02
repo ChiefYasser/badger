@@ -1,50 +1,63 @@
-# Managed by Ansible (infra/ansible/kyverno.yml).
-# In the "badger" namespace only the website image built by our pipeline may run, and it must carry
-# a valid Cosign signature made with deploy/cosign.pub. Mode: {{ kyverno_mode }}.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Managed by Ansible (infra/ansible/kyverno.yml). Mode: {{ kyverno_mode }}.
+# In the "badger" namespace only the website image built by our pipeline may run, pinned by digest,
+# and it must carry a valid Cosign signature made with the key of deploy/cosign.pub.
+#
+# 1) Which images are allowed at all.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: badger-only-our-image
+  annotations:
+    policies.kyverno.io/title: Only the BADGER website image, pinned by digest
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [{{ kyverno_mode }}]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: badger
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - message: "Only ghcr.io/chiefyasser/badger-site, pinned by digest, may run in this namespace."
+      expression: >-
+        object.spec.containers.all(c, c.image.matches('^ghcr[.]io/chiefyasser/badger-site@sha256:[0-9a-f]{64}$'))
+        && (!has(object.spec.initContainers) || size(object.spec.initContainers) == 0)
+---
+# 2) The allowed image must be signed with our key.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: badger-signed-images
   annotations:
     policies.kyverno.io/title: Only signed BADGER images
-    policies.kyverno.io/category: Supply chain
     policies.kyverno.io/severity: high
 spec:
-  background: false
-  rules:
-    - name: only-our-image
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              namespaces: [badger]
-      validate:
-        failureAction: {{ kyverno_mode }}
-        message: "Only ghcr.io/chiefyasser/badger-site, pinned by digest, may run in this namespace."
-        pattern:
-          spec:
-            containers:
-              - image: "ghcr.io/chiefyasser/badger-site@sha256:*"
-    - name: verify-signature
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              namespaces: [badger]
-      verifyImages:
-        - imageReferences:
-            - "ghcr.io/chiefyasser/badger-site*"
-          failureAction: {{ kyverno_mode }}
-          required: true
-          verifyDigest: true
-          mutateDigest: false
-          attestors:
-            - count: 1
-              entries:
-                - keys:
-                    publicKeys: |-
-{{ lookup('file', 'files/cosign.pub') | indent(22, true) }}
-                    rekor:
-                      ignoreTlog: true
-                    ctlog:
-                      ignoreSCT: true
+  validationActions: [{{ kyverno_mode }}]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: badger
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "ghcr.io/chiefyasser/badger-site*"
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |-
+{{ lookup('file', 'files/cosign.pub') | indent(12, true) }}
+        ctlog:
+          insecureIgnoreSCT: true
+          insecureIgnoreTlog: true
+  validations:
+    - message: "The image is not signed with the BADGER key."
+      expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)

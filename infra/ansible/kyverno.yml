@@ -6,7 +6,7 @@
 #   Install : ansible-playbook kyverno.yml -K
 #
 # The policy is first applied in Audit mode and the real website is checked against it. Only then it
-# is switched to Enforce and tested both ways: an unsigned image is refused, the website is accepted.
+# is switched to Deny (enforced) and tested both ways: an unsigned image is refused, the website is accepted.
 # If a test fails, the policy goes back to Audit and the websites are untouched.
 - name: Install Kyverno and enforce signed images
   hosts: badger_vps
@@ -77,7 +77,7 @@
       when: not ansible_check_mode
 
     - name: Wait for the policy definitions
-      ansible.builtin.command: "{{ kubectl }} wait --for=condition=established crd/clusterpolicies.kyverno.io --timeout=120s"
+      ansible.builtin.command: "{{ kubectl }} wait --for=condition=established crd/imagevalidatingpolicies.policies.kyverno.io crd/validatingpolicies.policies.kyverno.io --timeout=120s"
       changed_when: false
       when: not ansible_check_mode
 
@@ -98,26 +98,33 @@
           changed_when: true
 
         - name: Wait until the policy is ready
-          ansible.builtin.command: "{{ kubectl }} wait --for=condition=Ready clusterpolicy/badger-signed-images --timeout=180s"
+          ansible.builtin.command: "{{ kubectl }} wait --for=jsonpath='{.status.conditionStatus.ready}'=true validatingpolicy/badger-only-our-image imagevalidatingpolicy/badger-signed-images --timeout=180s"
           changed_when: false
 
-        - name: Check the real website passes the policy (dry run on the server)
-          ansible.builtin.command: "{{ kubectl }} -n badger apply --dry-run=server -f /etc/rancher/k3s/badger-website.yaml"
+        - name: Read the image of the website from the manifest
+          ansible.builtin.shell: grep -o 'ghcr.io/chiefyasser/badger-site@sha256:[0-9a-f]*' /etc/rancher/k3s/badger-website.yaml | head -1
+          register: website_image
+          changed_when: false
+
+        - name: Check the signed website image passes the policies (dry run on the server)
+          ansible.builtin.command: >-
+            {{ kubectl }} -n badger run policy-ok --image={{ website_image.stdout }}
+            --restart=Never --dry-run=server
           register: audit_website
           changed_when: false
           until: audit_website.rc == 0
           retries: 6
           delay: 10
 
-        - name: Write the policy in Enforce mode
+        - name: Write the policy in Deny mode (enforced)
           ansible.builtin.template:
             src: templates/image-policy.yaml.j2
             dest: /etc/rancher/k3s/badger-image-policy.yaml
             mode: "0644"
           vars:
-            kyverno_mode: Enforce
+            kyverno_mode: Deny
 
-        - name: Apply the policy in Enforce mode
+        - name: Apply the policy in Deny mode (enforced)
           ansible.builtin.command: "{{ kubectl }} apply -f /etc/rancher/k3s/badger-image-policy.yaml"
           changed_when: true
 
@@ -137,8 +144,10 @@
             that: refused.rc != 0
             fail_msg: "The unsigned image was accepted, the policy does not work."
 
-        - name: Test 2, the signed website must still be accepted
-          ansible.builtin.command: "{{ kubectl }} -n badger apply --dry-run=server -f /etc/rancher/k3s/badger-website.yaml"
+        - name: Test 2, the signed website image must still be accepted
+          ansible.builtin.command: >-
+            {{ kubectl }} -n badger run policy-ok --image={{ website_image.stdout }}
+            --restart=Never --dry-run=server
           changed_when: false
 
         - name: Check both websites still answer as before
@@ -159,7 +168,7 @@
       rescue:
         - name: Put the policy back to Audit mode
           ansible.builtin.shell: >-
-            sed -i 's/failureAction: Enforce/failureAction: Audit/g'
+            sed -i 's/validationActions: \[Deny\]/validationActions: [Audit]/g'
             /etc/rancher/k3s/badger-image-policy.yaml &&
             {{ kubectl }} apply -f /etc/rancher/k3s/badger-image-policy.yaml
           changed_when: true
