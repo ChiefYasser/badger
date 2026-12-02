@@ -142,9 +142,62 @@ jobs:
           for f in style.css app.js hero.js assets/hero.mp4 assets/mark.png; do curl -fsS -o /dev/null "http://127.0.0.1:8088/$f"; done
           test "$(curl -fsS http://127.0.0.1:8088/version.txt)" = "$GITHUB_SHA"
 
+  image:
+    name: "6b. Container image (GHCR, Cosign)"
+    needs: staging
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download cosign (retries on network errors)
+        run: for i in 1 2 3 4; do docker pull ghcr.io/sigstore/cosign/cosign:v2.5.3 && exit 0; sleep $((i*10)); done; exit 1
+      - name: Build the image
+        run: |
+          mkdir -p image
+          cp -r site image/site
+          echo "$GITHUB_SHA" > image/site/version.txt
+          cp deploy/nginx.conf image/nginx.conf
+          OWNER="$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "IMAGE=ghcr.io/$OWNER/badger-site" >> "$GITHUB_ENV"
+          docker build -f deploy/Dockerfile -t "ghcr.io/$OWNER/badger-site:$GITHUB_SHA" image
+      - name: Push the image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
+          echo "DIGEST_REF=$DIGEST" >> "$GITHUB_ENV"
+      - name: Sign the image (key stays in secrets, nothing goes to a public log)
+        run: >
+          docker run --rm -e COSIGN_PRIVATE_KEY -e COSIGN_PASSWORD
+          -v "$HOME/.docker:/root/.docker:ro"
+          ghcr.io/sigstore/cosign/cosign:v2.5.3
+          sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false "$DIGEST_REF"
+      - name: Verify the signature with the public key
+        run: >
+          docker run --rm -v "$PWD/deploy:/k:ro" -v "$HOME/.docker:/root/.docker:ro"
+          ghcr.io/sigstore/cosign/cosign:v2.5.3
+          verify --key /k/cosign.pub --insecure-ignore-tlog=true "$DIGEST_REF"
+      - name: Show the signed reference
+        run: |
+          {
+            echo "### Signed image"
+            echo '```'
+            echo "$DIGEST_REF"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   production:
     name: "7. Production (VPS)"
-    needs: staging
+    needs: [staging, image]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
