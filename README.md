@@ -255,3 +255,23 @@ Terraform needs a token to talk to Cloudflare. The token is created in **My Prof
 ![Cloudflare token summary](docs/screenshots/12-cloudflare-token.png)
 
 The token is never written in a file or in the repository. It is typed into the WSL terminal and kept in an environment variable for that session only.
+
+### 17. Initialise Terraform and read the plan
+
+Terraform 1.12.2 is installed in WSL from the official release, after checking its SHA-256 checksum. The Cloudflare provider is pinned to v5.29.0 by the lock file.
+
+```bash
+cd ~/badger-terraform
+terraform init
+terraform plan
+```
+
+![Terraform init and the first reads](docs/screenshots/13-terraform-init.png)
+
+The plan reads the zone and the `badger` DNS record, which is a proxied `A` record, and changes nothing yet:
+
+```
+Plan: 5 to add, 0 to change, 0 to destroy.
+```
+
+The five additions are four zone settings (SSL mode Full strict, minimum TLS 1.2, TLS 1.3, always HTTPS) and one WAF ruleset with two rules that only apply to `badger.snmi.sarl`. Nothing existing is changed or destroyed.
