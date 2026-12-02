@@ -301,3 +301,39 @@ The Terraform state stays on the administrator's machine and is never committed.
 ### 19. Keep the policies from being weakened
 
 `policies/cloudflare.rego` is checked in the pipeline (stage 3) against the Terraform code. The build fails if SSL mode is not `strict`, if the minimum TLS version is below 1.2, if HTTPS is not forced, or if a WAF rule skips protection or does not name the host it applies to. Tests for these rules run in the same stage, and a weakened setting was confirmed to fail the check.
+
+## Signing the website image
+
+### 20. Build and sign a container image in the pipeline
+
+Stage 6b of the pipeline turns the website into a container image, pushes it to the GitHub registry (`ghcr.io/chiefyasser/badger-site`) and signs it with Cosign. The image holds only the public website files and runs as a non-root user.
+
+**The key pair.** It was created once, on an administrator's machine and outside the repository:
+
+```bash
+docker run --rm -it -v "${PWD}:/k" -w /k ghcr.io/sigstore/cosign/cosign:v2.5.3 generate-key-pair
+```
+
+| File | Where it lives |
+|---|---|
+| `cosign.key` (private) | only in the GitHub secret `COSIGN_PRIVATE_KEY`, with its password in `COSIGN_PASSWORD`. Never committed. |
+| `cosign.pub` (public) | in the repository at `deploy/cosign.pub`, so anyone can verify. |
+
+**What stage 6b does**
+
+1. Builds the image from `deploy/Dockerfile`. The commit SHA is written into `version.txt`.
+2. Pushes it to the registry and records its digest, the exact fingerprint of the image.
+3. Signs that digest with the private key.
+4. Verifies the signature again with the public key. If this fails, the pipeline stops.
+
+Signing uses a key pair and does not upload anything to the public Sigstore log (`--tlog-upload=false`), because a keyless signature would publish the name of this private repository.
+
+**Verify an image by hand**, with the digest shown in the summary of the pipeline run:
+
+```bash
+docker run --rm -v "$PWD/deploy:/k:ro" ghcr.io/sigstore/cosign/cosign:v2.5.3 \
+  verify --key /k/cosign.pub --insecure-ignore-tlog=true \
+  ghcr.io/chiefyasser/badger-site@sha256:<digest>
+```
+
+The result lists the signature that matched. The next steps use this signature: the cluster pulls the image by its digest, and Kyverno refuses any image that was not signed with this key.
