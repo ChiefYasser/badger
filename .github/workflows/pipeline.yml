@@ -177,13 +177,15 @@ jobs:
           echo "DIGEST_REF=$DIGEST" >> "$GITHUB_ENV"
       - name: Sign the image (key stays in secrets, nothing goes to a public log)
         run: >
-          docker run --rm -e COSIGN_PRIVATE_KEY -e COSIGN_PASSWORD
-          -v "$HOME/.docker:/root/.docker:ro"
+          docker run --rm --user "$(id -u)" -e HOME=/tmp -e DOCKER_CONFIG=/dc
+          -e COSIGN_PRIVATE_KEY -e COSIGN_PASSWORD
+          -v "$HOME/.docker:/dc:ro"
           ghcr.io/sigstore/cosign/cosign:v2.5.3
           sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false "$DIGEST_REF"
       - name: Verify the signature with the public key
         run: >
-          docker run --rm -v "$PWD/deploy:/k:ro" -v "$HOME/.docker:/root/.docker:ro"
+          docker run --rm --user "$(id -u)" -e HOME=/tmp -e DOCKER_CONFIG=/dc
+          -v "$PWD/deploy:/k:ro" -v "$HOME/.docker:/dc:ro"
           ghcr.io/sigstore/cosign/cosign:v2.5.3
           verify --key /k/cosign.pub --insecure-ignore-tlog=true "$DIGEST_REF"
       - name: Show the signed reference
