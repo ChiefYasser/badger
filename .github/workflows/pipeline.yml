@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+      - name: Download gitleaks (retries on network errors)
+        run: for i in 1 2 3 4; do docker pull ghcr.io/gitleaks/gitleaks:v8.30.1 && exit 0; sleep $((i*10)); done; exit 1
       - name: Scan the history of this branch
         run: >
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1
@@ -35,12 +37,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download semgrep (retries on network errors)
+        run: for i in 1 2 3 4; do docker pull semgrep/semgrep:1.140.0 && exit 0; sleep $((i*10)); done; exit 1
       - name: Semgrep
         run: >
           docker run --rm -v "$PWD:/src" -w /src
           -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src
           semgrep/semgrep:1.140.0
           semgrep scan --config p/default --error --metrics=off
+      - name: Download trivy (retries on network errors)
+        run: for i in 1 2 3 4; do docker pull aquasec/trivy:0.67.2 && exit 0; sleep $((i*10)); done; exit 1
       - name: Trivy
         run: >
           docker run --rm -v "$PWD:/src" aquasec/trivy:0.67.2
@@ -53,6 +59,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download conftest (retries on network errors)
+        run: for i in 1 2 3 4; do docker pull openpolicyagent/conftest:v0.63.0 && exit 0; sleep $((i*10)); done; exit 1
       - name: Check the workflows against our rules
         run: >
           docker run --rm -v "$PWD:/project" openpolicyagent/conftest:v0.63.0
@@ -95,6 +103,8 @@ jobs:
           echo "$GITHUB_SHA" > build/version.txt
           tar -C build -czf release/badger-site.tar.gz .
           (cd release && sha256sum badger-site.tar.gz > SHA256SUMS)
+      - name: Download syft (retries on network errors)
+        run: for i in 1 2 3 4; do docker pull anchore/syft:v1.33.0 && exit 0; sleep $((i*10)); done; exit 1
       - name: SBOM (Syft)
         run: >
           docker run --rm -v "$PWD:/w" anchore/syft:v1.33.0
