@@ -143,7 +143,7 @@
     </div>
 
     <aside class="policy reveal" data-policy aria-labelledby="policy-title">
-      <p class="kicker">policy/skills.rego</p>
+      <p class="kicker">policies/skills.rego</p>
       <h3 id="policy-title">Policy<span>&#8209;as&#8209;</span>Code</h3>
       <p class="lede">A rule nobody has to remember. It is written as code, versioned, tested, and applied to every change.</p>
       <div class="listing" aria-label="Example Rego policy"><span class="row" data-rule="0"><i>1</i><code><em>package</em> badger.skills</code></span><span class="row blank" data-rule="0"><i>2</i><code> </code></span><span class="row" data-rule="0"><i>3</i><code><em>import</em> rego.v1</code></span><span class="row blank" data-rule="0"><i>4</i><code> </code></span><span class="row" data-rule="1"><i>5</i><code><em>deny</em> <em>contains</em> msg <em>if</em> {</code></span><span class="row" data-rule="1"><i>6</i><code>  object.get(input, &quot;description&quot;, &quot;&quot;) == &quot;&quot;</code></span><span class="row" data-rule="1"><i>7</i><code>  msg := &quot;skill has no description&quot;</code></span><span class="row" data-rule="1"><i>8</i><code>}</code></span><span class="row blank" data-rule="0"><i>9</i><code> </code></span><span class="row" data-rule="2"><i>10</i><code><em>deny</em> <em>contains</em> msg <em>if</em> {</code></span><span class="row" data-rule="2"><i>11</i><code>  <em>some</em> s <em>in</em> input.scripts</code></span><span class="row" data-rule="2"><i>12</i><code>  regex.match(`(curl|wget).*\|\s*(ba)?sh`, s.run)</code></span><span class="row" data-rule="2"><i>13</i><code>  msg := sprintf(&quot;%s runs remote code&quot;, [s.path])</code></span><span class="row" data-rule="2"><i>14</i><code>}</code></span></div>

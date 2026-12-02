@@ -57,6 +57,10 @@ jobs:
         run: >
           docker run --rm -v "$PWD:/project" openpolicyagent/conftest:v0.63.0
           test --policy policies .github/workflows
+      - name: Test the skill rules
+        run: >
+          docker run --rm -v "$PWD:/project" openpolicyagent/conftest:v0.63.0
+          verify --policy policies
 
   tests:
     name: "4. Tests"
