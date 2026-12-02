@@ -326,6 +326,14 @@ docker run --rm -it -v "${PWD}:/k" -w /k ghcr.io/sigstore/cosign/cosign:v2.5.3 g
 3. Signs that digest with the private key.
 4. Verifies the signature again with the public key. If this fails, the pipeline stops.
 
+![All seven stages green, including 6b which builds and signs the image](docs/screenshots/14-pipeline-image-stage.png)
+
+The signed image of the commit that documents this step was checked from outside the pipeline with the public key. Cosign confirmed that the claims were validated and that the signature matches `deploy/cosign.pub`:
+
+```
+ghcr.io/chiefyasser/badger-site@sha256:c647de8a004558ea62f47dcc00cd30939c67d59d004804631e377514ad53e429
+```
+
 Signing uses a key pair and does not upload anything to the public Sigstore log (`--tlog-upload=false`), because a keyless signature would publish the name of this private repository.
 
 **Verify an image by hand**, with the digest shown in the summary of the pipeline run:
