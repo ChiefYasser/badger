@@ -1,0 +1,20 @@
+{
+  "pyyaml": [
+    {
+      "cve": "CVE-2020-1747",
+      "fixed": "5.3.1",
+      "severity": "CRITICAL",
+      "cvss": "9.8",
+      "summary": "yaml.full_load can execute arbitrary code when it parses untrusted input."
+    }
+  ],
+  "jinja2": [
+    {
+      "cve": "CVE-2019-10906",
+      "fixed": "2.10.1",
+      "severity": "HIGH",
+      "cvss": "8.6",
+      "summary": "The sandbox can be escaped, so a template written by an attacker can run code."
+    }
+  ]
+}
