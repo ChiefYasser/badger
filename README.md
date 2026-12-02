@@ -275,3 +275,29 @@ Plan: 5 to add, 0 to change, 0 to destroy.
 ```
 
 The five additions are four zone settings (SSL mode Full strict, minimum TLS 1.2, TLS 1.3, always HTTPS) and one WAF ruleset with two rules that only apply to `badger.snmi.sarl`. Nothing existing is changed or destroyed.
+
+### 18. Apply the policies and check them
+
+```bash
+terraform plan -out=tfplan
+terraform apply tfplan
+```
+
+```
+Apply complete! Resources: 5 added, 0 changed, 0 destroyed.
+```
+
+The plan is saved first, so `apply` runs exactly what was reviewed. Checks from outside right after:
+
+| Request | Answer | Meaning |
+|---|---|---|
+| `GET https://badger.snmi.sarl/` | 200 | the website still works |
+| `POST https://badger.snmi.sarl/` | 403 | blocked by the WAF: read-only methods |
+| `GET https://badger.snmi.sarl/.env` | 403 | blocked by the WAF: probes for secrets |
+| `GET https://quarawain.com/` | 200 | the other application is untouched |
+
+The Terraform state stays on the administrator's machine and is never committed.
+
+### 19. Keep the policies from being weakened
+
+`policies/cloudflare.rego` is checked in the pipeline (stage 3) against the Terraform code. The build fails if SSL mode is not `strict`, if the minimum TLS version is below 1.2, if HTTPS is not forced, or if a WAF rule skips protection or does not name the host it applies to. Tests for these rules run in the same stage, and a weakened setting was confirmed to fail the check.
