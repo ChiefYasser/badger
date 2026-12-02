@@ -345,3 +345,26 @@ docker run --rm -v "$PWD/deploy:/k:ro" ghcr.io/sigstore/cosign/cosign:v2.5.3 \
 ```
 
 The result lists the signature that matched. The next steps use this signature: the cluster pulls the image by its digest, and Kyverno refuses any image that was not signed with this key.
+
+### 21. Run the website from the signed image
+
+The website pod now runs the signed image, pinned by its digest in `infra/ansible/files/website.yaml`. The folder that was mounted from the server is gone, so no file on the server can change what the cluster serves.
+
+```bash
+ansible-playbook website.yml -K --check --diff    # dry run: only the manifest changes
+ansible-playbook website.yml -K
+```
+
+```
+TASK [Show the result]
+ok: [vps] => {
+    "msg": "badger.snmi.sarl is served by k3s (version 4cec306166dbefa0d4fa53fd306836aeed8bb00e). quarawain.com answers 200."
+}
+
+PLAY RECAP
+vps : ok=13  changed=2  unreachable=0  failed=0  skipped=1  rescued=0  ignored=0
+```
+
+The playbook starts the new pod, checks that it serves the expected version, and only then touches Nginx. The old pod keeps serving until the new one is ready, so visitors see no interruption. After the switch, every file of the site answers `200` with `X-Served-By: badger-k3s`, the other application answers `200`, and a `POST` is still blocked by the WAF with `403`.
+
+**Known limit.** The pipeline still copies the site to `/var/www/badger` (stage 7), but the cluster no longer reads that folder. A new release therefore needs one extra step: put the digest of the new signed image in `files/website.yaml`, the commit it was built from in `website_version` in `website.yml`, and run the playbook. Automating this is a later step.
