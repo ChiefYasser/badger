@@ -1,0 +1,50 @@
+# Managed by Ansible (infra/ansible/kyverno.yml).
+# In the "badger" namespace only the website image built by our pipeline may run, and it must carry
+# a valid Cosign signature made with deploy/cosign.pub. Mode: {{ kyverno_mode }}.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: badger-signed-images
+  annotations:
+    policies.kyverno.io/title: Only signed BADGER images
+    policies.kyverno.io/category: Supply chain
+    policies.kyverno.io/severity: high
+spec:
+  background: false
+  rules:
+    - name: only-our-image
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [badger]
+      validate:
+        failureAction: {{ kyverno_mode }}
+        message: "Only ghcr.io/chiefyasser/badger-site, pinned by digest, may run in this namespace."
+        pattern:
+          spec:
+            containers:
+              - image: "ghcr.io/chiefyasser/badger-site@sha256:*"
+    - name: verify-signature
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [badger]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/chiefyasser/badger-site*"
+          failureAction: {{ kyverno_mode }}
+          required: true
+          verifyDigest: true
+          mutateDigest: false
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    publicKeys: |-
+{{ lookup('file', 'files/cosign.pub') | indent(22, true) }}
+                    rekor:
+                      ignoreTlog: true
+                    ctlog:
+                      ignoreSCT: true

@@ -47,6 +47,21 @@ sudo cp /var/backups/zz-badger.before-k3s /etc/nginx/sites-available/zz-badger
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+## Only signed images (Kyverno)
+
+`kyverno.yml` installs Kyverno (pinned version, checksum checked) and a policy for the `badger`
+namespace: only `ghcr.io/chiefyasser/badger-site`, pinned by digest and signed with the Cosign key in
+`files/cosign.pub`, may run. The policy is applied in Audit mode first, then switched to Enforce and
+tested both ways. If a test fails the policy goes back to Audit. Only the admission controller runs,
+to save memory on the shared server.
+
+```bash
+ansible-playbook kyverno.yml -K --check --diff    # dry run
+ansible-playbook kyverno.yml -K                   # install
+```
+
+`files/cosign.pub` must stay identical to `deploy/cosign.pub`.
+
 ## Remove k3s
 
 On the server: `sudo /usr/local/bin/k3s-uninstall.sh`

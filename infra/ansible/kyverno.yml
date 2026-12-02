@@ -1,0 +1,171 @@
+---
+# Step 5: Kyverno, the guard at the cluster's door. Only images signed by our pipeline may run in
+# the "badger" namespace.
+#
+#   Dry run : ansible-playbook kyverno.yml -K --check --diff
+#   Install : ansible-playbook kyverno.yml -K
+#
+# The policy is first applied in Audit mode and the real website is checked against it. Only then it
+# is switched to Enforce and tested both ways: an unsigned image is refused, the website is accepted.
+# If a test fails, the policy goes back to Audit and the websites are untouched.
+- name: Install Kyverno and enforce signed images
+  hosts: badger_vps
+  become: true
+  gather_facts: false
+
+  vars:
+    kyverno_url: "https://github.com/kyverno/kyverno/releases/download/v1.20.0/install.yaml"
+    kyverno_sha256: "a93cbe980ce77142f6a5b2c0fdee72a2aaa7b1d0434116d2adbed1909dc9483e"
+    min_available_mb: 1200
+    watched_sites: [quarawain.com, badger.snmi.sarl]
+    kubectl: /usr/local/bin/k3s kubectl
+
+  tasks:
+    # ------------------------------------------------------------ before: read only
+    - name: Read the memory available on the server
+      ansible.builtin.shell: awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo
+      register: available_mb
+      changed_when: false
+      check_mode: false
+
+    - name: Stop if the server is short of memory
+      ansible.builtin.assert:
+        that: available_mb.stdout | int >= min_available_mb
+        fail_msg: "Only {{ available_mb.stdout }} MB available, {{ min_available_mb }} MB needed."
+
+    - name: Record how both websites answer
+      ansible.builtin.command: >-
+        curl -s -o /dev/null -m 20 -w '%{http_code}'
+        --resolve {{ item }}:443:127.0.0.1 https://{{ item }}/
+      loop: "{{ watched_sites }}"
+      register: before
+      changed_when: false
+      check_mode: false
+
+    - name: Check the website is running in the cluster
+      ansible.builtin.command: "{{ kubectl }} -n badger get deployment website"
+      changed_when: false
+      check_mode: false
+
+    # ------------------------------------------------------------ install
+    - name: Download the Kyverno install file (checksum checked)
+      ansible.builtin.get_url:
+        url: "{{ kyverno_url }}"
+        dest: /etc/rancher/k3s/kyverno-install.yaml
+        checksum: "sha256:{{ kyverno_sha256 }}"
+        mode: "0644"
+
+    - name: Install Kyverno
+      ansible.builtin.command: "{{ kubectl }} apply --server-side --force-conflicts -f /etc/rancher/k3s/kyverno-install.yaml"
+      register: installed
+      changed_when: "'serverside-applied' in installed.stdout"
+      when: not ansible_check_mode
+
+    # Only the admission controller is needed to check signatures. The other three controllers
+    # (background, cleanup, reports) are switched off to save memory on the shared server.
+    - name: Switch off the controllers we do not need
+      ansible.builtin.command: >-
+        {{ kubectl }} -n kyverno scale deployment
+        kyverno-background-controller kyverno-cleanup-controller kyverno-reports-controller --replicas=0
+      register: scaled
+      changed_when: "'scaled' in scaled.stdout"
+      when: not ansible_check_mode
+
+    - name: Wait for the admission controller
+      ansible.builtin.command: "{{ kubectl }} -n kyverno rollout status deployment/kyverno-admission-controller --timeout=300s"
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Wait for the policy definitions
+      ansible.builtin.command: "{{ kubectl }} wait --for=condition=established crd/clusterpolicies.kyverno.io --timeout=120s"
+      changed_when: false
+      when: not ansible_check_mode
+
+    # ------------------------------------------------------------ policy, with rollback
+    - name: Apply the policy and test it
+      when: not ansible_check_mode
+      block:
+        - name: Write the policy in Audit mode
+          ansible.builtin.template:
+            src: templates/image-policy.yaml.j2
+            dest: /etc/rancher/k3s/badger-image-policy.yaml
+            mode: "0644"
+          vars:
+            kyverno_mode: Audit
+
+        - name: Apply the policy in Audit mode
+          ansible.builtin.command: "{{ kubectl }} apply -f /etc/rancher/k3s/badger-image-policy.yaml"
+          changed_when: true
+
+        - name: Wait until the policy is ready
+          ansible.builtin.command: "{{ kubectl }} wait --for=condition=Ready clusterpolicy/badger-signed-images --timeout=180s"
+          changed_when: false
+
+        - name: Check the real website passes the policy (dry run on the server)
+          ansible.builtin.command: "{{ kubectl }} -n badger apply --dry-run=server -f /etc/rancher/k3s/badger-website.yaml"
+          register: audit_website
+          changed_when: false
+          until: audit_website.rc == 0
+          retries: 6
+          delay: 10
+
+        - name: Write the policy in Enforce mode
+          ansible.builtin.template:
+            src: templates/image-policy.yaml.j2
+            dest: /etc/rancher/k3s/badger-image-policy.yaml
+            mode: "0644"
+          vars:
+            kyverno_mode: Enforce
+
+        - name: Apply the policy in Enforce mode
+          ansible.builtin.command: "{{ kubectl }} apply -f /etc/rancher/k3s/badger-image-policy.yaml"
+          changed_when: true
+
+        - name: Test 1, an unsigned image must be refused
+          ansible.builtin.command: >-
+            {{ kubectl }} -n badger run policy-test --image=docker.io/library/nginx:1.29-alpine
+            --restart=Never --dry-run=server
+          register: refused
+          failed_when: false
+          changed_when: false
+          until: refused.rc != 0
+          retries: 12
+          delay: 5
+
+        - name: Stop if the unsigned image was accepted
+          ansible.builtin.assert:
+            that: refused.rc != 0
+            fail_msg: "The unsigned image was accepted, the policy does not work."
+
+        - name: Test 2, the signed website must still be accepted
+          ansible.builtin.command: "{{ kubectl }} -n badger apply --dry-run=server -f /etc/rancher/k3s/badger-website.yaml"
+          changed_when: false
+
+        - name: Check both websites still answer as before
+          ansible.builtin.command: >-
+            curl -s -o /dev/null -m 20 -w '%{http_code}'
+            --resolve {{ item.item }}:443:127.0.0.1 https://{{ item.item }}/
+          loop: "{{ before.results }}"
+          register: after
+          until: after.stdout == item.stdout
+          retries: 6
+          delay: 5
+          changed_when: false
+
+        - name: Show the refusal
+          ansible.builtin.debug:
+            msg: "{{ refused.stderr_lines }}"
+
+      rescue:
+        - name: Put the policy back to Audit mode
+          ansible.builtin.shell: >-
+            sed -i 's/failureAction: Enforce/failureAction: Audit/g'
+            /etc/rancher/k3s/badger-image-policy.yaml &&
+            {{ kubectl }} apply -f /etc/rancher/k3s/badger-image-policy.yaml
+          changed_when: true
+
+        - name: Report the failure
+          ansible.builtin.fail:
+            msg: >-
+              The step "{{ ansible_failed_task.name }}" failed. The policy is back in Audit mode and
+              nothing was blocked.
