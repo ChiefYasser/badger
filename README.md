@@ -241,3 +241,17 @@ Every response from the website now carries `X-Served-By: badger-k3s`, set by th
 - The pod mounts the folder the pipeline publishes to (`/var/www/badger`) read-only. This is a transition: the next step is for the pipeline to build and sign a container image.
 - The web server runs as a non-root user with a read-only filesystem, no privileges, memory and CPU limits, and a network policy that forbids any outgoing connection.
 
+
+## Managing Cloudflare with Terraform
+
+### 16. Create a limited API token
+
+Terraform needs a token to talk to Cloudflare. The token is created in **My Profile → API tokens → Create custom token**, with these limits:
+
+- Scope: the single zone `snmi.sarl`, never all zones or any account policy.
+- Permissions: Zone read, DNS, Zone Settings, Firewall Services and Zone WAF.
+- Expiration: 90 days.
+
+![Cloudflare token summary](docs/screenshots/12-cloudflare-token.png)
+
+The token is never written in a file or in the repository. It is typed into the WSL terminal and kept in an environment variable for that session only.
