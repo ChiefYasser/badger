@@ -27,6 +27,23 @@ ansible-playbook k3s.yml -K                               # install
 
 `-K` asks for the `badger` sudo password.
 
+## Serve the website from k3s
+
+`website.yml` starts the website in the cluster, checks it, then points the host Nginx at it. The
+previous Nginx file is restored if a check fails, and `quarawain.com` is never edited.
+
+```bash
+ansible-playbook website.yml -K --check --diff    # dry run
+ansible-playbook website.yml -K                   # switch
+```
+
+To go back by hand, on the server:
+
+```bash
+sudo cp /var/backups/zz-badger.before-k3s /etc/nginx/sites-available/zz-badger
+sudo nginx -t && sudo systemctl reload nginx
+```
+
 ## Remove k3s
 
 On the server: `sudo /usr/local/bin/k3s-uninstall.sh`

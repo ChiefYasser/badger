@@ -1,0 +1,34 @@
+# Managed by Ansible (infra/ansible/website.yml). The website runs in k3s.
+server {
+    listen 80;
+    listen [::]:80;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name {{ domain }};
+
+    ssl_certificate     /etc/letsencrypt/live/{{ domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ domain }}/privkey.pem;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # Certificate renewal stays on the host.
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/badger-acme;
+    }
+
+    location / {
+        proxy_pass http://{{ service_ip }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        expires -1;
+    }
+
+    location /assets/ {
+        proxy_pass http://{{ service_ip }};
+        proxy_set_header Host $host;
+        expires 7d;
+    }
+}

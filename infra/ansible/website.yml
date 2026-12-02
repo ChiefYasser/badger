@@ -1,0 +1,148 @@
+---
+# Step 4: serve badger.snmi.sarl from k3s. The host Nginx keeps ports 80 and 443 and forwards only
+# this site to the cluster. quarawain.com is never edited, and the previous BADGER configuration is
+# restored if a check fails.
+#
+#   Dry run : ansible-playbook website.yml -K --check --diff
+#   Switch  : ansible-playbook website.yml -K
+- name: Serve the BADGER website from k3s
+  hosts: badger_vps
+  become: true
+  gather_facts: false
+
+  vars:
+    domain: badger.snmi.sarl
+    other_domain: quarawain.com
+    service_ip: 10.43.100.80
+    nginx_site: /etc/nginx/sites-available/zz-badger
+    nginx_backup: /var/backups/zz-badger.before-k3s
+
+  tasks:
+    # ------------------------------------------------------------ before: read only
+    - name: Check k3s, the certificate, the site files and the current Nginx entry exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/local/bin/k3s
+        - "/etc/letsencrypt/live/{{ domain }}/fullchain.pem"
+        - /var/www/badger/index.html
+        - "{{ nginx_site }}"
+      register: needed
+
+    - name: Stop if something is missing
+      ansible.builtin.assert:
+        that: needed.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: "Missing: {{ needed.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+
+    - name: Record how the other website answers
+      ansible.builtin.command: >-
+        curl -s -o /dev/null -m 20 -w '%{http_code}'
+        --resolve {{ other_domain }}:443:127.0.0.1 https://{{ other_domain }}/
+      register: other_before
+      changed_when: false
+      check_mode: false
+
+    - name: Read the version currently published
+      ansible.builtin.command: cat /var/www/badger/version.txt
+      register: version
+      changed_when: false
+      check_mode: false
+
+    # ------------------------------------------------------------ start it inside the cluster
+    - name: Copy the Kubernetes manifest
+      ansible.builtin.copy:
+        src: files/website.yaml
+        dest: /etc/rancher/k3s/badger-website.yaml
+        mode: "0644"
+
+    - name: Apply the manifest
+      ansible.builtin.command: k3s kubectl apply -f /etc/rancher/k3s/badger-website.yaml
+      register: applied
+      changed_when: "'created' in applied.stdout or 'configured' in applied.stdout"
+
+    # The visitors still use the old configuration here, so a failure changes nothing for them.
+    - name: Wait for the website pod
+      ansible.builtin.command: k3s kubectl -n badger rollout status deployment/website --timeout=180s
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Check the cluster serves the published version
+      ansible.builtin.command: curl -fsS -m 20 http://{{ service_ip }}/version.txt
+      register: from_cluster
+      until: from_cluster.rc == 0 and from_cluster.stdout == version.stdout
+      retries: 6
+      delay: 5
+      changed_when: false
+      when: not ansible_check_mode
+
+    # ------------------------------------------------------------ switch the visitors, with rollback
+    - name: Switch Nginx to the cluster and verify both websites
+      block:
+        - name: Keep a copy of the current configuration (first switch only)
+          ansible.builtin.copy:
+            src: "{{ nginx_site }}"
+            dest: "{{ nginx_backup }}"
+            remote_src: true
+            force: false
+            mode: "0644"
+
+        - name: Write the new configuration
+          ansible.builtin.template:
+            src: templates/zz-badger.conf.j2
+            dest: "{{ nginx_site }}"
+            mode: "0644"
+          register: site_config
+
+        - name: Test the Nginx configuration
+          ansible.builtin.command: nginx -t
+          changed_when: false
+
+        - name: Reload Nginx
+          ansible.builtin.systemd:
+            name: nginx
+            state: reloaded
+          when: site_config is changed
+
+        - name: Check BADGER now comes from the cluster
+          ansible.builtin.command: >-
+            curl -fsS -m 20 -D - --resolve {{ domain }}:443:127.0.0.1 https://{{ domain }}/version.txt
+          register: live
+          until: >-
+            live.rc == 0 and 'badger-k3s' in live.stdout and version.stdout in live.stdout
+          retries: 6
+          delay: 5
+          changed_when: false
+          when: not ansible_check_mode
+
+        - name: Check the other website still answers as before
+          ansible.builtin.command: >-
+            curl -s -o /dev/null -m 20 -w '%{http_code}'
+            --resolve {{ other_domain }}:443:127.0.0.1 https://{{ other_domain }}/
+          register: other_after
+          until: other_after.stdout == other_before.stdout
+          retries: 6
+          delay: 5
+          changed_when: false
+          check_mode: false
+
+        - name: Show the result
+          ansible.builtin.debug:
+            msg: "{{ domain }} is served by k3s (version {{ version.stdout }}). {{ other_domain }} answers {{ other_after.stdout }}."
+          when: not ansible_check_mode
+
+      rescue:
+        - name: Put the previous Nginx configuration back
+          ansible.builtin.copy:
+            src: "{{ nginx_backup }}"
+            dest: "{{ nginx_site }}"
+            remote_src: true
+            mode: "0644"
+
+        - name: Reload Nginx with the previous configuration
+          ansible.builtin.shell: nginx -t && systemctl reload nginx
+          changed_when: true
+
+        - name: Report the failure
+          ansible.builtin.fail:
+            msg: >-
+              The step "{{ ansible_failed_task.name }}" failed. The previous Nginx configuration is back.

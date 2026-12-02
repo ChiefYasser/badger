@@ -156,3 +156,88 @@ ansible-playbook k3s.yml -K --check --diff
 This capture shows the beginning of the run: the system checks passed and the network checks started.
 
 ![Beginning of the k3s dry run](docs/screenshots/10-ansible-dry-run.png)
+
+The full dry run ended with `failed=0` and `unreachable=0`.
+
+### 11. Install k3s
+
+```bash
+ansible-playbook k3s.yml -K 2>&1 | tee ~/k3s-install.log
+```
+
+End of the run on 1 December 2026:
+
+```
+TASK [Show the result]
+ok: [vps] => {
+    "msg": "k3s v1.37.2+k3s1 is ready. Websites and containers are unchanged."
+}
+
+PLAY RECAP
+vps : ok=19  changed=6  unreachable=0  failed=0  skipped=1  rescued=0  ignored=0
+```
+
+### 12. Check the server
+
+```bash
+sudo k3s kubectl get nodes
+sudo k3s kubectl get pods -A
+free -h
+sudo docker ps --format 'table {{.Names}}	{{.Status}}'
+```
+
+The node is `Ready`, the system pods are `Running` (one is a one-time job, shown as `Completed`), and 4.0 GB of memory is still available.
+
+![k3s node, system pods and memory on the VPS](docs/screenshots/11-k3s-server-check.png)
+
+The four containers of the other application stayed up:
+
+```
+NAMES                  STATUS
+quarawain-frontend-1   Up 3 days
+quarawain-backend-1    Up 3 days (healthy)
+quarawain-postgres-1   Up 5 days (healthy)
+quarawain-redis-1      Up 5 days (healthy)
+```
+
+Checked from outside the server: both websites answered `200`, and the cluster ports 6443 and 10250 were not reachable.
+
+## Running the website in k3s
+
+The website is now served from the cluster. The host Nginx keeps ports 80 and 443 and forwards only `badger.snmi.sarl` to an internal cluster address, so no new public port is opened and the other application's configuration is never edited. [website.yml](infra/ansible/website.yml) does the work; the Kubernetes objects are in [files/website.yaml](infra/ansible/files/website.yaml).
+
+### 13. Dry run
+
+```bash
+ansible-playbook website.yml -K --check --diff
+```
+
+It changed nothing and ended with `failed=0`. The only difference shown for Nginx was the switch from serving files to `proxy_pass http://10.43.100.80`.
+
+### 14. Switch the website to k3s
+
+```bash
+ansible-playbook website.yml -K 2>&1 | tee ~/website-switch.log
+```
+
+```
+TASK [Show the result]
+ok: [vps] => {
+    "msg": "badger.snmi.sarl is served by k3s (version a7df123b7d67599f4c1d5107ef2638bd3339ebf6). quarawain.com answers 200."
+}
+
+PLAY RECAP
+vps : ok=15  changed=5  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0
+```
+
+The playbook starts the pod first, checks that it serves the published version, and only then switches Nginx. If a check fails after the switch, the previous Nginx configuration is restored automatically.
+
+### 15. Check from outside
+
+Every response from the website now carries `X-Served-By: badger-k3s`, set by the web server running in the cluster. On 2 December 2026 the page and its files all answered `200` with that header, the other application answered `200`, and ports 6443 and 10250 were not reachable from the internet.
+
+### Known limits
+
+- The pod mounts the folder the pipeline publishes to (`/var/www/badger`) read-only. This is a transition: the next step is for the pipeline to build and sign a container image.
+- The web server runs as a non-root user with a read-only filesystem, no privileges, memory and CPU limits, and a network policy that forbids any outgoing connection.
+
