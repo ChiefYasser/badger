@@ -56,6 +56,14 @@ total = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
 if total > MAX_BYTES:
     errors.append(f"site weighs {total} bytes, limit {MAX_BYTES}")
 
+# Browsers and Cloudflare keep style.css and the scripts for hours under the same address, so each
+# link carries ?v=<first 8 hex of the file's SHA-256>. A changed file with an old tag is a stale page.
+import hashlib
+for name, tag in re.findall(r'(?:href|src)="([\w./-]+\.(?:css|js))\?v=([0-9a-f]+)"', (SITE / "index.html").read_text(encoding="utf-8")):
+    digest = hashlib.sha256((SITE / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:8]
+    if tag != digest:
+        errors.append(f"{name}?v={tag} is stale, the file's tag is now {digest}")
+
 for error in errors:
     print("FAIL", error)
 print(f"{len(files)} file references, {len(page.anchors)} anchors, {total // 1024} KB, {len(errors)} error(s)")
