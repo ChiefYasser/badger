@@ -398,27 +398,3 @@ vps : ok=21  changed=6  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0
 Both websites kept answering `200` before and after.
 
 **Notes.** Kyverno 1.20 only accepts the CEL policy types, so the older `ClusterPolicy` format was replaced (the first attempt was refused, and the rollback left the cluster as it was). The background, cleanup and reports controllers are switched off, so policy reports are not produced.
-
-## The skills
-
-### 23. The `security-audit` skill
-
-The first BADGER skill audits a codebase in **one command** and writes `audit.md`. It lives in `skills/security-audit/`:
-
-| File | Role |
-|---|---|
-| `SKILL.md` | the instructions the agent follows: run the script once, read `audit.md`, confirm each critical and high finding, report |
-| `scripts/audit.py` | the scanner. It reads every file once, never runs the audited code and uses no network |
-| `scripts/advisories.json` | known vulnerable dependency versions, with the CVE, the fixed version and the CVSS score |
-
-```bash
-python3 skills/security-audit/scripts/audit.py <project> --out audit.md
-```
-
-It looks for hard-coded credentials and keys, vulnerable pinned dependencies, SQL injection, unsafe YAML parsing, command injection through the shell, weak password hashes, disabled TLS verification, `eval`/`exec` and debug mode left on. Each finding in `audit.md` has its severity, the exact file and line, why it matters and a fix. Secrets are never printed in full. The report ends with a section listing what the audit does **not** cover.
-
-**The sample project.** `examples/vulnerable-app/` is a small Python API with flaws planted on purpose, for example a token at `config/settings.py:42`, `PyYAML==5.1` at `requirements.txt:3` and a SQL injection at `api/users.py:47`. The other pipeline scanners skip this folder, because it is insecure by design.
-
-**Tested in the pipeline.** Stage 4 runs `tests/check_skills.py`, which fails the build if the audit misses one of the 8 planted flaws, reports something that is not there, prints a secret in full, or stops being read-only and offline. On safe code the audit reports nothing.
-
-**Limits.** The built-in rules are a focused first pass, not a replacement for Trivy, Semgrep and Gitleaks. The audit covers Python and JavaScript patterns and only the advisories in `advisories.json`, and it says so in every report.

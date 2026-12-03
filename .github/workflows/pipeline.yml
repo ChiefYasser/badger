@@ -50,8 +50,7 @@ jobs:
       - name: Trivy
         run: >
           docker run --rm -v "$PWD:/src" aquasec/trivy:0.67.2
-          fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1
-          --skip-dirs /src/examples /src
+          fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /src
 
   policy:
     name: "3. Policy-as-Code (OPA, Conftest)"
@@ -66,7 +65,7 @@ jobs:
         run: >
           docker run --rm -v "$PWD:/project" openpolicyagent/conftest:v0.63.0
           test --policy policies .github/workflows
-      - name: Test the skill rules
+      - name: Test the policy rules
         run: >
           docker run --rm -v "$PWD:/project" openpolicyagent/conftest:v0.63.0
           verify --policy policies
@@ -86,8 +85,6 @@ jobs:
         run: python3 tests/check_site.py site
       - name: Check the server setup script
         run: bash -n deploy/setup-vps.sh
-      - name: Skill tests (the audit finds every planted flaw)
-        run: python3 tests/check_skills.py
 
   package:
     name: "5. Package, SBOM, signature"
