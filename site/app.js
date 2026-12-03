@@ -208,6 +208,7 @@
         term.querySelectorAll("[data-os-panel]").forEach(function (panel) {
           panel.hidden = panel.getAttribute("data-os-panel") !== os;
         });
+        term.querySelectorAll(".os-note").forEach(function (note) { note.hidden = os !== "unix"; });
       });
     };
     var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
@@ -240,6 +241,21 @@
           clearTimeout(timer);
           timer = setTimeout(function () { button.classList.remove("copied"); label.textContent = "Copy"; }, 2000);
         });
+      });
+    });
+    // Honeypots: each one stands for a path bots really ask for, and says what the WAF answers.
+    var trapLog = document.querySelector(".trap-log");
+    var caught = 0;
+    document.querySelectorAll(".honeypot").forEach(function (pot) {
+      pot.addEventListener("click", function () {
+        caught += 1;
+        pot.classList.remove("sprung");
+        void pot.offsetWidth;
+        pot.classList.add("sprung");
+        if (trapLog) {
+          trapLog.innerHTML = "<b>" + caught + (caught === 1 ? " bot" : " bots") + " caught.</b> " + pot.getAttribute("data-msg");
+          trapLog.hidden = false;
+        }
       });
     });
     document.querySelectorAll("[data-copy-text]").forEach(function (pill) {

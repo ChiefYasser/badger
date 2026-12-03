@@ -48,7 +48,8 @@ scripts = "".join((SITE / name).read_text(encoding="utf-8") for name in ("app.js
 
 if "BADGER" not in page.title:
     errors.append("the page title does not mention BADGER")
-files = page.files + re.findall(r'url\("([^"]+)"\)', css) + re.findall(r'"(assets/[^"]+)"', scripts)
+css_files = [u for u in re.findall(r'url\("([^"]+)"\)', css) if not u.startswith(("data:", "http"))]
+files = page.files + css_files + re.findall(r'"(assets/[^"]+)"', scripts)
 errors += [f"missing file: {f}" for f in files if not (SITE / f).is_file()]
 errors += [f"broken anchor: #{a}" for a in page.anchors if a not in page.ids]
 errors += [f"loaded from another origin: {u}" for u in page.loaded + re.findall(r'url\("(https?:[^"]+)"\)', css)]

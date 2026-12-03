@@ -435,6 +435,8 @@ Expand-Archive $zip "$HOME\.claude\skills" -Force
 
 **The zip never goes stale.** `python deploy/build_skill_zip.py` rebuilds the zips the same way every time (sorted files, fixed dates), and stage 4 runs it with `--check`, which fails the build if a zip no longer matches its skill folder. Each zip also carries the MIT `LICENSE`.
 
+**Checksum-verified install.** The website shows the SHA-256 of each zip and the size of each file in it, and its install commands check the hash before unpacking (`shasum -a 256 -c` on macOS/Linux, `Get-FileHash` on Windows): a zip changed in transit is not installed. Building the zips writes these values into the page, and `--check` fails the pipeline if the page and the zips disagree. The honeypots in the install section are a small joke with a true message: each one stands for a path bots really request (`/.env`, `/.git/config`, `/wp-admin`), and clicking it says what the Cloudflare WAF answers (403).
+
 ## Automatic releases
 
 ### 24. The pipeline rolls out every signed image

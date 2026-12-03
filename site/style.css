@@ -314,6 +314,69 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 .cmd-pill:hover::after, .cmd-pill:focus-visible::after, .cmd-pill.copied::after { opacity: 1; transform: translate(-50%, 0); }
 .cmd-pill.copied::after { content: "Copied ✓"; }
 
+/* Honeycomb behind the install heading, very faint. */
+.installs-head { position: relative; isolation: isolate; padding: 8px 0 4px; }
+.installs-head::before { content: ""; position: absolute; inset: -40px -10% -10px; z-index: -1; opacity: .5; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48.5' viewBox='0 0 28 48.5'%3E%3Cpath d='M14 0l14 8.08v16.17L14 32.33 0 24.25V8.08zM14 32.33l14 8.09M14 32.33L0 40.42M14 32.33v16.17' fill='none' stroke='%23d2d2d7' stroke-width='.7'/%3E%3C/svg%3E");
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 10%, transparent 70%); mask-image: radial-gradient(ellipse at center, #000 10%, transparent 70%); }
+.trap-hint { margin-top: 14px !important; font-size: 13px; color: var(--muted); }
+.trap-hint code { font-size: .95em; color: var(--ink); }
+.trap-log { margin: 14px auto 0 !important; display: inline-block; max-width: 560px; padding: 9px 14px; border-radius: 12px; background: var(--ink); color: #f5f5f7 !important; font-size: 13px; text-align: left; animation: rise .5s var(--spring) both; }
+.trap-log code { color: #fbbf24; font-size: .95em; }
+.trap-log b { color: #fbbf24; font-weight: 600; }
+.trap-log[hidden] { display: none; }
+
+/* The honeypots: small, monochrome pots with amber honey. */
+.honeypot { position: absolute; width: 46px; height: 46px; padding: 0; border-radius: 12px; cursor: pointer; transition: transform .45s var(--spring); }
+.honeypot svg { width: 100%; height: 100%; overflow: visible; }
+.honeypot .pot-body { fill: #fff; stroke: var(--ink); stroke-width: 1.6; }
+.honeypot .pot-rim { fill: var(--ink); }
+.honeypot .pot-honey { fill: #f5a524; }
+.honeypot .pot-cell { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; }
+.honeypot .pot-dipper { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+.honeypot .pot-dipper-end { fill: var(--ink); }
+.honeypot:hover, .honeypot:focus-visible { transform: translateY(-3px) rotate(-6deg); }
+.honeypot:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.honeypot.sprung { animation: spring-trap .6s var(--spring); }
+.honeypot.sprung .pot-honey { fill: #fbbf24; }
+.honeypot::after { content: ""; position: absolute; left: 50%; top: 100%; width: 3px; height: 0; border-radius: 3px; background: #f5a524; transform: translateX(6px); transition: height .5s var(--spring); }
+.honeypot:hover::after { height: 9px; }
+.hp-left { left: -200px; top: 26px; transform: rotate(-8deg); }
+.hp-right { right: -190px; top: 84px; width: 38px; height: 38px; transform: rotate(7deg); }
+.hp-low { left: -118px; top: 132px; width: 30px; height: 30px; transform: rotate(4deg); }
+@keyframes spring-trap { 0% { transform: scale(1); } 30% { transform: scale(1.18) rotate(-10deg); } 60% { transform: scale(.94) rotate(6deg); } 100% { transform: scale(1); } }
+
+.os-note { padding: 0 16px 10px; font: 11.5px var(--mono); color: #8e8e93; }
+.os-note code { color: #d4d4d8; }
+.os-note[hidden] { display: none; }
+/* Integrity line at the bottom of each terminal. */
+.term2-foot { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid rgba(255, 255, 255, .08); font: 11.5px var(--mono); color: #8e8e93; }
+.term2-foot .icon { width: 14px; height: 14px; color: #fbbf24; }
+.t-h { color: #fbbf24; }
+
+/* What's inside: the real files, their size, the full hash. */
+.inside { border: 1px solid var(--rule); border-radius: 14px; background: var(--gray); }
+.inside summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 500; }
+.inside summary::-webkit-details-marker { display: none; }
+.inside summary > span:first-child::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .3s var(--spring); }
+.inside[open] summary > span:first-child::before { transform: rotate(90deg); }
+.inside-sha { font: 11.5px var(--mono); color: var(--muted); }
+.inside-sha code { color: var(--ink); }
+.tree { padding: 2px 14px 6px; font: 12.5px/1.9 var(--mono); }
+.tree li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
+.tree-root { display: block !important; font-weight: 600; }
+.tree-branch { color: #a1a1a6; }
+.tree-file { color: var(--ink); }
+.tree-note { color: var(--muted); font-family: var(--sans); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-size { color: var(--muted); font-size: 11.5px; }
+.inside-full { padding: 8px 14px 12px; border-top: 1px solid var(--rule); font: 11px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.inside-full code { color: var(--ink); }
+
+@media (max-width: 1180px) and (min-width: 901px) { .hp-left { left: -120px; } .hp-right { right: -110px; } .hp-low { left: -60px; } }
+@media (max-width: 900px) {
+  .hp-left { left: 0; top: -6px; } .hp-right { right: 0; top: 14px; } .hp-low { display: none; }
+}
+@media (max-width: 520px) { .tree-note { display: none; } .tree li { grid-template-columns: auto minmax(0, 1fr) auto; } }
 footer a { text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 900px) {
   .install-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
