@@ -1,0 +1,13 @@
+#!/bin/sh
+# Managed by Ansible (infra/ansible/release.yml). Forced command of the badger-ci SSH key.
+# The key can do exactly two things: upload the fallback site with rrsync (as before), or ask for
+# "badger-release <digest>". Anything else it sends is handed to rrsync, which refuses it.
+set -f
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  "badger-release "*)
+    exec sudo -n /usr/local/sbin/badger-release "${SSH_ORIGINAL_COMMAND#badger-release }"
+    ;;
+  *)
+    exec {{ rrsync_cmd }}
+    ;;
+esac

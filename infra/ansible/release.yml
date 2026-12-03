@@ -1,0 +1,97 @@
+---
+# Step 5: let the pipeline release the website by itself.
+# After this, every green run on main rolls the cluster out to the image it just built and signed.
+#
+# What it adds, and nothing more:
+#   /usr/local/sbin/badger-ci-gate   forced command of the badger-ci SSH key: rrsync as before,
+#                                    plus "badger-release <digest>"
+#   /usr/local/sbin/badger-release   checks the digest and updates the website Deployment
+#   /etc/sudoers.d/badger-release    badger-ci may run that one script as root, nothing else
+# The badger-ci key itself is not changed, so no GitHub secret changes.
+#
+#   Dry run : ansible-playbook release.yml -K --check --diff
+#   Install : ansible-playbook release.yml -K
+- name: Let the pipeline release the website
+  hosts: badger_vps
+  become: true
+  gather_facts: false
+
+  vars:
+    ci_user: badger-ci
+    keys_file: /home/badger-ci/.ssh/authorized_keys
+
+  tasks:
+    - name: Read the badger-ci SSH key
+      ansible.builtin.slurp:
+        src: "{{ keys_file }}"
+      register: keys_raw
+
+    - name: Find the key and its current rrsync command
+      ansible.builtin.set_fact:
+        ci_key: "{{ keys_text | regex_search('(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) \\S+') }}"
+        rrsync_cmd: >-
+          {{ (keys_text | regex_search('command=\"([^\"]*rrsync[^\"]*)\"', '\\1') or [''])[0]
+             or '/usr/bin/rrsync -wo /var/www/badger' }}
+      vars:
+        keys_text: "{{ keys_raw.content | b64decode }}"
+
+    - name: Stop if the key was not found
+      ansible.builtin.assert:
+        that: ci_key | length > 0
+        fail_msg: "No SSH key found in {{ keys_file }}"
+
+    - name: Install the release script
+      ansible.builtin.copy:
+        src: files/badger-release
+        dest: /usr/local/sbin/badger-release
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the gate of the CI key
+      ansible.builtin.template:
+        src: templates/badger-ci-gate.j2
+        dest: /usr/local/sbin/badger-ci-gate
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Allow badger-ci to run the release script, and only it
+      ansible.builtin.copy:
+        content: "{{ ci_user }} ALL=(root) NOPASSWD: /usr/local/sbin/badger-release\n"
+        dest: /etc/sudoers.d/badger-release
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+
+    - name: Send the CI key through the gate (same key, same restrictions)
+      ansible.builtin.copy:
+        content: "restrict,command=\"/usr/local/sbin/badger-ci-gate\" {{ ci_key }}\n"
+        dest: "{{ keys_file }}"
+        owner: "{{ ci_user }}"
+        group: "{{ ci_user }}"
+        mode: "0600"
+        backup: true
+
+    # ------------------------------------------------------------ checks
+    - name: A bad digest is refused
+      ansible.builtin.command: sudo -n -u {{ ci_user }} env "SSH_ORIGINAL_COMMAND=badger-release sha256:x; reboot" /usr/local/sbin/badger-ci-gate
+      register: bad
+      failed_when: bad.rc != 2 or 'refused' not in bad.stderr
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: badger-ci may run nothing else as root
+      ansible.builtin.command: sudo -l -U {{ ci_user }}
+      register: rights
+      failed_when: >-
+        rights.stdout_lines | select('search', 'NOPASSWD') | list | length != 1 or
+        rights.stdout_lines | select('search', 'NOPASSWD: /usr/local/sbin/badger-release$') | list | length != 1
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Show the rights of badger-ci
+      ansible.builtin.debug:
+        msg: "{{ rights.stdout_lines | default([]) | select('search', 'NOPASSWD') | list }}"
+      when: not ansible_check_mode

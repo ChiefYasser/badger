@@ -62,6 +62,20 @@ ansible-playbook kyverno.yml -K                   # install
 
 `files/cosign.pub` must stay identical to `deploy/cosign.pub`.
 
+## Automatic releases
+
+`release.yml` lets the pipeline (stage 7) roll out each new signed image. It installs
+`/usr/local/sbin/badger-release` (accepts only `sha256:<64 hex>`, updates the Deployment, rolls back if
+the pod is not ready), `/usr/local/sbin/badger-ci-gate` (the forced command of the `badger-ci` key: rrsync
+or `badger-release <digest>`, nothing else) and `/etc/sudoers.d/badger-release`. The key itself is unchanged.
+
+```bash
+ansible-playbook release.yml -K --check --diff    # dry run
+ansible-playbook release.yml -K                   # install
+```
+
+After this, do not re-run `website.yml` to release: it would put back the digest pinned in `files/website.yaml`.
+
 ## Remove k3s
 
 On the server: `sudo /usr/local/bin/k3s-uninstall.sh`

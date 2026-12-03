@@ -367,7 +367,7 @@ vps : ok=13  changed=2  unreachable=0  failed=0  skipped=1  rescued=0  ignored=0
 
 The playbook starts the new pod, checks that it serves the expected version, and only then touches Nginx. The old pod keeps serving until the new one is ready, so visitors see no interruption. After the switch, every file of the site answers `200` with `X-Served-By: badger-k3s`, the other application answers `200`, and a `POST` is still blocked by the WAF with `403`.
 
-**Known limit.** The pipeline still copies the site to `/var/www/badger` (stage 7), but the cluster no longer reads that folder. A new release therefore needs one extra step: put the digest of the new signed image in `files/website.yaml`, the commit it was built from in `website_version` in `website.yml`, and run the playbook. Because the cluster may run an image from an earlier commit, the last step of the pipeline (stage 7) checks that the live site is healthy and answers from the cluster, instead of comparing its version with the commit being deployed. Automating the rollout is a later step.
+**Releases are now automatic** (step 24): this playbook is only needed for the first setup.
 
 ## Only signed images may run
 
@@ -432,3 +432,26 @@ Expand-Archive $zip "$HOME\.claude\skills" -Force
 ```
 
 **The zip never goes stale.** `python deploy/build_skill_zip.py` rebuilds it the same way every time (sorted files, fixed dates), and stage 4 runs it with `--check`, which fails the build if the zip no longer matches the skill folder.
+
+## Automatic releases
+
+### 24. The pipeline rolls out every signed image
+
+Before this step a new website version needed a manual Ansible run. Now every green run on `main` puts its own signed image live:
+
+1. Stage 6b builds the image, signs it with Cosign and passes its digest to stage 7.
+2. Stage 7 connects as `badger-ci` and sends one command: `badger-release sha256:<digest>`.
+3. On the server, `badger-release` checks that the argument is a digest (`sha256:` and 64 hex characters, nothing else) and updates the website Deployment. If the new pod does not become ready, it rolls back.
+4. Kyverno checks the image signature at admission, so an image not signed with our key is refused.
+5. Stage 7 waits until the live site serves the new commit from the cluster (`version.txt` and the `X-Served-By: badger-k3s` header).
+
+**Least privilege.** The `badger-ci` key stays forced to a single command, `badger-ci-gate`. That gate allows two things only: the `rrsync` upload it had before, and `badger-release <digest>`. Its sudo right covers that one script and nothing else. The key and the GitHub secrets are unchanged. So even a stolen CI key could only run an image that we signed.
+
+Installed once with Ansible (`infra/ansible/release.yml`). The playbook also checks that a malformed digest is refused and that `badger-ci` has no other root right:
+
+```bash
+ansible-playbook release.yml -K --check --diff    # dry run
+ansible-playbook release.yml -K
+```
+
+The release script was tested before installing, in a container with fake `k3s` and `sudo`. Inputs such as `sha256:x; reboot`, `<digest>;id`, `$(id)` and upper-case hex are refused with exit code 2. Any other command goes to `rrsync` as before, a digest already running changes nothing, and a new digest updates the Deployment.

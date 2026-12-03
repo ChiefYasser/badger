@@ -153,6 +153,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     env:
       COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
       COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
@@ -170,6 +172,7 @@ jobs:
           echo "IMAGE=ghcr.io/$OWNER/badger-site" >> "$GITHUB_ENV"
           docker build -f deploy/Dockerfile -t "ghcr.io/$OWNER/badger-site:$GITHUB_SHA" image
       - name: Push the image
+        id: push
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -177,6 +180,7 @@ jobs:
           docker push "$IMAGE:$GITHUB_SHA"
           DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
           echo "DIGEST_REF=$DIGEST" >> "$GITHUB_ENV"
+          echo "digest=${DIGEST#*@}" >> "$GITHUB_OUTPUT"
       - name: Sign the image (key stays in secrets, nothing goes to a public log)
         run: >
           docker run --rm --user "$(id -u)" -e HOME=/tmp -e DOCKER_CONFIG=/dc
@@ -231,17 +235,24 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy
           rsync -rltz --delete --chmod=D755,F644 -e "ssh -i $HOME/.ssh/deploy -o IdentitiesOnly=yes" www/ "badger-ci@$VPS_HOST:./"
-      # The cluster serves the signed image pinned in infra/ansible/files/website.yaml, which may come
-      # from an earlier commit, so the live version is not compared with this commit any more.
-      - name: Verify the live site is healthy and served by the cluster
+      # The server only accepts "badger-release <digest>" from this key, and Kyverno refuses any image
+      # not signed with our Cosign key, so this step can only roll out an image we signed.
+      - name: Roll out the signed image in the cluster
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
         run: |
-          for i in 1 2 3 4 5 6; do
+          case "$DIGEST" in sha256:*) ;; *) echo "::error::No image digest from stage 6b."; exit 1 ;; esac
+          ssh -i "$HOME/.ssh/deploy" -o IdentitiesOnly=yes "badger-ci@$VPS_HOST" "badger-release $DIGEST"
+      - name: Verify the live site runs this commit from the cluster
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9; do
             headers="$(curl -fsS -m 20 -D - -o /dev/null "https://badger.snmi.sarl/?run=$GITHUB_RUN_ID-$i" || true)"
-            if printf '%s' "$headers" | grep -qi '^x-served-by: badger-k3s'; then
-              echo "Live: healthy, served by the cluster"
+            live="$(curl -fsS -m 20 "https://badger.snmi.sarl/version.txt?run=$GITHUB_RUN_ID-$i" || true)"
+            if printf '%s' "$headers" | grep -qi '^x-served-by: badger-k3s' && [ "$live" = "$GITHUB_SHA" ]; then
+              echo "Live: $live, served by the cluster"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::The live site does not answer from the cluster."
+          echo "::error::The live site does not serve this commit from the cluster (live: ${live:-none})."
           exit 1

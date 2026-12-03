@@ -5,6 +5,9 @@
 #
 #   Dry run : ansible-playbook website.yml -K --check --diff
 #   Switch  : ansible-playbook website.yml -K
+#
+# Since release.yml (step 5) the pipeline rolls out every new signed image by itself. This playbook
+# is for the first setup: running it again would put back the image pinned in files/website.yaml.
 - name: Serve the BADGER website from k3s
   hosts: badger_vps
   become: true

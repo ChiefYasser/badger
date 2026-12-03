@@ -2,3 +2,6 @@
 *.pub text eol=lf
 *.rego text eol=lf
 *.yml text eol=lf
+*.j2 text eol=lf
+*.yaml text eol=lf
+infra/ansible/files/badger-release text eol=lf
