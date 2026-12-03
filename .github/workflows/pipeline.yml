@@ -208,7 +208,7 @@ jobs:
     needs: [staging, image]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     # Add required reviewers to this environment to get a manual approval gate.
     environment:
       name: production
@@ -242,7 +242,17 @@ jobs:
           DIGEST: ${{ needs.image.outputs.digest }}
         run: |
           case "$DIGEST" in sha256:*) ;; *) echo "::error::No image digest from stage 6b."; exit 1 ;; esac
-          ssh -i "$HOME/.ssh/deploy" -o IdentitiesOnly=yes "badger-ci@$VPS_HOST" "badger-release $DIGEST"
+          # Kyverno checks the signature on GHCR during admission and can exceed its 10 s limit; the
+          # change is then refused and nothing moves, so the release is simply tried again.
+          for i in 1 2 3; do
+            if ssh -i "$HOME/.ssh/deploy" -o IdentitiesOnly=yes "badger-ci@$VPS_HOST" "badger-release $DIGEST"; then
+              exit 0
+            fi
+            echo "Attempt $i failed, retrying in $((i * 20)) s"
+            sleep $((i * 20))
+          done
+          echo "::error::The release was refused 3 times."
+          exit 1
       - name: Verify the live site runs this commit from the cluster
         run: |
           for i in 1 2 3 4 5 6 7 8 9; do
