@@ -232,12 +232,17 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy
           rsync -rltz --delete --chmod=D755,F644 -e "ssh -i $HOME/.ssh/deploy -o IdentitiesOnly=yes" www/ "badger-ci@$VPS_HOST:./"
-      - name: Verify the live site
+      # The cluster serves the signed image pinned in infra/ansible/files/website.yaml, which may come
+      # from an earlier commit, so the live version is not compared with this commit any more.
+      - name: Verify the live site is healthy and served by the cluster
         run: |
           for i in 1 2 3 4 5 6; do
-            live="$(curl -fsS -m 20 "https://badger.snmi.sarl/version.txt?run=$GITHUB_RUN_ID-$i" || true)"
-            [ "$live" = "$GITHUB_SHA" ] && echo "Live: $live" && exit 0
+            headers="$(curl -fsS -m 20 -D - -o /dev/null "https://badger.snmi.sarl/?run=$GITHUB_RUN_ID-$i" || true)"
+            if printf '%s' "$headers" | grep -qi '^x-served-by: badger-k3s'; then
+              echo "Live: healthy, served by the cluster"
+              exit 0
+            fi
             sleep 10
           done
-          echo "::error::The live site does not show this commit."
+          echo "::error::The live site does not answer from the cluster."
           exit 1

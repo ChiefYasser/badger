@@ -367,7 +367,7 @@ vps : ok=13  changed=2  unreachable=0  failed=0  skipped=1  rescued=0  ignored=0
 
 The playbook starts the new pod, checks that it serves the expected version, and only then touches Nginx. The old pod keeps serving until the new one is ready, so visitors see no interruption. After the switch, every file of the site answers `200` with `X-Served-By: badger-k3s`, the other application answers `200`, and a `POST` is still blocked by the WAF with `403`.
 
-**Known limit.** The pipeline still copies the site to `/var/www/badger` (stage 7), but the cluster no longer reads that folder. A new release therefore needs one extra step: put the digest of the new signed image in `files/website.yaml`, the commit it was built from in `website_version` in `website.yml`, and run the playbook. Automating this is a later step.
+**Known limit.** The pipeline still copies the site to `/var/www/badger` (stage 7), but the cluster no longer reads that folder. A new release therefore needs one extra step: put the digest of the new signed image in `files/website.yaml`, the commit it was built from in `website_version` in `website.yml`, and run the playbook. Because the cluster may run an image from an earlier commit, the last step of the pipeline (stage 7) checks that the live site is healthy and answers from the cluster, instead of comparing its version with the commit being deployed. Automating the rollout is a later step.
 
 ## Only signed images may run
 
