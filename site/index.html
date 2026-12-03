@@ -49,7 +49,7 @@
     <p class="intro reveal">Select a finding to inspect it.</p>
     <div class="inspector reveal" data-inspector>
     <div class="tabs" role="tablist" aria-label="Skills">
-      <button type="button" role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true">security-audit</button>
+      <button type="button" role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true">badger-audit</button>
       <button type="button" role="tab" id="tab-grc" aria-controls="panel-grc" aria-selected="false" tabindex="-1">grc-iso27001</button>
     </div>
     <div class="panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit">
@@ -73,6 +73,24 @@
       </div>
     </div>
   </div>
+    <div class="install reveal" id="install">
+      <div class="install-copy">
+        <p class="install-kicker">Install</p>
+        <h3>Add <code>/badger-audit</code> to Claude Code.</h3>
+        <p>Three plain files: instructions, a checklist and a report template. No script to run, nothing to configure. Install it once, then type <code>/badger-audit</code> in any project.</p>
+        <a class="button dark" href="downloads/badger-audit.zip" download>Download the skill (.zip)</a>
+        <p class="install-note">Unzip it into <code>~/.claude/skills/</code> for every project, or into <code>.claude/skills/</code> for one project.</p>
+      </div>
+      <div class="install-cmds">
+        <div class="cmd"><div class="cmd-bar"><span>macOS · Linux · WSL</span><button type="button" data-copy="cmd-unix">Copy</button></div><pre id="cmd-unix">mkdir -p ~/.claude/skills
+curl -fsSL -o /tmp/badger-audit.zip https://badger.snmi.sarl/downloads/badger-audit.zip
+unzip -o /tmp/badger-audit.zip -d ~/.claude/skills</pre></div>
+        <div class="cmd"><div class="cmd-bar"><span>Windows PowerShell</span><button type="button" data-copy="cmd-win">Copy</button></div><pre id="cmd-win">$zip = "$env:TEMP\badger-audit.zip"
+Invoke-WebRequest https://badger.snmi.sarl/downloads/badger-audit.zip -OutFile $zip
+Expand-Archive $zip "$HOME\.claude\skills" -Force</pre></div>
+        <div class="cmd"><div class="cmd-bar"><span>Then, in Claude Code</span></div><pre>/badger-audit</pre></div>
+      </div>
+    </div>
   </div>
 </section>
 

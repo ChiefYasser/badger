@@ -196,4 +196,16 @@
     cases.forEach(function (b) { b.addEventListener("click", function () { submit(b); }); });
     submit(cases.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })[0]);
   }
+
+  // Copy buttons of the install commands.
+  document.querySelectorAll("[data-copy]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var text = document.getElementById(button.getAttribute("data-copy")).textContent;
+      if (!navigator.clipboard) { return; }
+      navigator.clipboard.writeText(text).then(function () {
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = "Copy"; }, 1600);
+      });
+    });
+  });
 })();

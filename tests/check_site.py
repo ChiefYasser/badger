@@ -56,6 +56,17 @@ total = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
 if total > MAX_BYTES:
     errors.append(f"site weighs {total} bytes, limit {MAX_BYTES}")
 
+# The skill offered for download must be exactly the one in the repository.
+skill_zip = SITE / "downloads" / "badger-audit.zip"
+if skill_zip.is_file():
+    import zipfile
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "deploy"))
+    from build_skill_zip import skill_files
+    with zipfile.ZipFile(skill_zip) as z:
+        packed = {name: z.read(name) for name in z.namelist()}
+    if packed != dict(skill_files()):
+        errors.append("downloads/badger-audit.zip is out of date: run python deploy/build_skill_zip.py")
+
 for error in errors:
     print("FAIL", error)
 print(f"{len(files)} file references, {len(page.anchors)} anchors, {total // 1024} KB, {len(errors)} error(s)")

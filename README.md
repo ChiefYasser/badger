@@ -32,8 +32,8 @@ BADGER is a set of **cybersecurity agent skills** and the **SecDevOps, Policy-as
 
 | Skill | What it does | Output |
 |---|---|---|
-| `security-audit` | Reads a codebase, runs scanners, explains and ranks the findings | `audit.md` |
-| `grc-iso27001` | Maps findings and repository evidence to ISO/IEC 27001 Annex A controls (gap assessment, not certification) | `compliance.md` |
+| `/badger-audit` | Reads a codebase, runs the scanners that are installed, explains and ranks the findings | `audit.md` |
+| `grc-iso27001` (planned) | Maps findings and repository evidence to ISO/IEC 27001 Annex A controls (gap assessment, not certification) | `compliance.md` |
 
 ## Tools
 
@@ -398,3 +398,37 @@ vps : ok=21  changed=6  unreachable=0  failed=0  skipped=0  rescued=0  ignored=0
 Both websites kept answering `200` before and after.
 
 **Notes.** Kyverno 1.20 only accepts the CEL policy types, so the older `ClusterPolicy` format was replaced (the first attempt was refused, and the rollback left the cluster as it was). The background, cleanup and reports controllers are switched off, so policy reports are not produced.
+
+## The skills
+
+### 23. The `/badger-audit` skill
+
+The first BADGER skill is a Claude Code skill: you type **`/badger-audit`** and the agent audits the project. There is no script to run and nothing to configure. The skill is three plain files in `.claude/skills/badger-audit/`:
+
+| File | Role |
+|---|---|
+| `SKILL.md` | makes the `/badger-audit` command and lists the steps: map the project, run the scanners that are installed, review the code, rank the findings, write `audit.md`, sum up in the chat |
+| `checklist.md` | what to look for (secrets, vulnerable dependencies, injections, cryptography, access control, Docker, Kubernetes and CI configuration) and the CRITICAL / HIGH / MEDIUM / LOW scale |
+| `template.md` | the exact layout of `audit.md`: summary, each finding with its `file:line`, why it matters and a fix as a diff, then what was and was not covered |
+
+The rules the agent follows: it never runs or changes the audited code (`audit.md` is the only file it writes), it never prints a secret in full, it opens each cited line to confirm a finding before reporting it, and it never claims that a project is secure. If Gitleaks, Semgrep or Trivy are installed it runs them and checks their results in the code; if not, it audits by reading the code and says so in the report.
+
+**Use it.** Inside this repository the skill is already there: open Claude Code and type `/badger-audit` (or `/badger-audit some/folder`).
+
+**Install it anywhere.** The website offers the skill as a zip, `https://badger.snmi.sarl/downloads/badger-audit.zip`, with the install commands and a download button:
+
+```bash
+# macOS, Linux, WSL
+mkdir -p ~/.claude/skills
+curl -fsSL -o /tmp/badger-audit.zip https://badger.snmi.sarl/downloads/badger-audit.zip
+unzip -o /tmp/badger-audit.zip -d ~/.claude/skills
+```
+
+```powershell
+# Windows PowerShell
+$zip = "$env:TEMP\badger-audit.zip"
+Invoke-WebRequest https://badger.snmi.sarl/downloads/badger-audit.zip -OutFile $zip
+Expand-Archive $zip "$HOME\.claude\skills" -Force
+```
+
+**The zip never goes stale.** `python deploy/build_skill_zip.py` builds it the same way every time (sorted files, fixed dates), and stage 4 (`tests/check_site.py`) fails the build if the zip on the site no longer matches the skill folder.
