@@ -1,47 +1,65 @@
 #!/usr/bin/env python3
-"""Packs the badger-audit skill into downloads/badger-audit.zip, the file people download from GitHub.
+"""Packs each skill of .claude/skills into downloads/<skill>.zip, the files people download from GitHub.
 
-Usage: python deploy/build_skill_zip.py          rebuild the zip
-       python deploy/build_skill_zip.py --check  fail if the zip no longer matches the skill (pipeline)
+Usage: python deploy/build_skill_zip.py          rebuild every zip
+       python deploy/build_skill_zip.py --check  fail if a zip no longer matches its skill (pipeline)
 
-The zip holds one folder, badger-audit/, so unzipping it into ~/.claude/skills installs the skill.
-The build is reproducible (fixed dates, sorted files, LF line endings): the same skill always gives
-the same zip.
+Each zip holds one folder, <skill>/, with the skill files and the MIT LICENSE, so unzipping it into
+~/.claude/skills installs the skill. The build is reproducible (fixed dates, sorted files, LF line
+endings): the same skill always gives the same zip.
 """
 import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / ".claude" / "skills" / "badger-audit"
-ZIP = ROOT / "downloads" / "badger-audit.zip"
+SKILLS = ROOT / ".claude" / "skills"
+DOWNLOADS = ROOT / "downloads"
+LICENSE = ROOT / "LICENSE"
 
 
-def skill_files():
-    """(name inside the zip, content) for every file of the skill, sorted, with LF line endings."""
-    return [(f"badger-audit/{p.relative_to(SKILL).as_posix()}", p.read_bytes().replace(b"\r\n", b"\n"))
-            for p in sorted(SKILL.rglob("*")) if p.is_file()]
+def skills():
+    return sorted(p for p in SKILLS.iterdir() if (p / "SKILL.md").is_file())
+
+
+def skill_files(skill):
+    """(name inside the zip, content) for every file of the skill plus the licence, with LF endings."""
+    files = [p for p in sorted(skill.rglob("*")) if p.is_file()] + [LICENSE]
+    return [(f"{skill.name}/{p.name if p == LICENSE else p.relative_to(skill).as_posix()}",
+             p.read_bytes().replace(b"\r\n", b"\n")) for p in files]
 
 
 def check():
-    if not ZIP.is_file():
-        sys.exit(f"missing {ZIP.relative_to(ROOT)}: run python deploy/build_skill_zip.py")
-    with zipfile.ZipFile(ZIP) as z:
-        packed = {name: z.read(name) for name in z.namelist()}
-    if packed != dict(skill_files()):
-        sys.exit(f"{ZIP.relative_to(ROOT)} is out of date: run python deploy/build_skill_zip.py")
-    print(f"{ZIP.relative_to(ROOT).as_posix()} matches the skill ({len(packed)} files)")
+    problems = []
+    expected = {f"{s.name}.zip" for s in skills()}
+    for extra in sorted({p.name for p in DOWNLOADS.glob("*.zip")} - expected):
+        problems.append(f"downloads/{extra} has no skill any more")
+    for skill in skills():
+        zip_path = DOWNLOADS / f"{skill.name}.zip"
+        if not zip_path.is_file():
+            problems.append(f"missing downloads/{zip_path.name}")
+            continue
+        with zipfile.ZipFile(zip_path) as z:
+            packed = {name: z.read(name) for name in z.namelist()}
+        if packed != dict(skill_files(skill)):
+            problems.append(f"downloads/{zip_path.name} is out of date")
+        else:
+            print(f"downloads/{zip_path.name} matches the skill ({len(packed)} files)")
+    if problems:
+        sys.exit("\n".join(problems) + "\nrun: python deploy/build_skill_zip.py")
 
 
 def build():
-    ZIP.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in skill_files():
-            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.external_attr = 0o644 << 16
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, data)
-    print(f"{ZIP.relative_to(ROOT).as_posix()}: {len(skill_files())} files, {ZIP.stat().st_size} bytes")
+    DOWNLOADS.mkdir(exist_ok=True)
+    for skill in skills():
+        zip_path = DOWNLOADS / f"{skill.name}.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in skill_files(skill):
+                info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.external_attr = 0o644 << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, data)
+        print(f"downloads/{zip_path.name}: {len(skill_files(skill))} files, {zip_path.stat().st_size} bytes")
 
 
 if __name__ == "__main__":

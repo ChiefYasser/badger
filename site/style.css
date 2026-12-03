@@ -254,7 +254,8 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 .fine { margin-top: 12px; font-size: 12px; line-height: 1.45; color: #8e8e93; }
 
 /* ---------------------------------------------------------------- install */
-.install { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 48px; align-items: start; margin-top: 88px; padding-top: 56px; border-top: 1px solid var(--rule); }
+.install { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 48px; align-items: start; margin-top: 40px; padding-top: 56px; border-top: 1px solid var(--rule); }
+.install-note a, footer a { text-decoration: underline; text-underline-offset: 2px; }
 .install-kicker { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .install h3 { margin-top: 10px; font-size: 32px; letter-spacing: -.02em; }
 .install-copy > p:not(.install-kicker) { margin-top: 14px; color: var(--muted); }

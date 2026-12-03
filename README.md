@@ -33,7 +33,9 @@ BADGER is a set of **cybersecurity agent skills** and the **SecDevOps, Policy-as
 | Skill | What it does | Output |
 |---|---|---|
 | `/badger-audit` | Reads a codebase, runs the scanners that are installed, explains and ranks the findings | `audit.md` |
-| `grc-iso27001` (planned) | Maps findings and repository evidence to ISO/IEC 27001 Annex A controls (gap assessment, not certification) | `compliance.md` |
+| `/badger-iso27001` | Maps repository evidence (and `audit.md`) to ISO/IEC 27001:2022 Annex A controls: a gap assessment, not a certification | `compliance.md` |
+
+Both skills are free and open source under the [MIT License](LICENSE).
 
 ## Tools
 
@@ -431,7 +433,7 @@ Invoke-WebRequest https://github.com/ChiefYasser/badger/raw/main/downloads/badge
 Expand-Archive $zip "$HOME\.claude\skills" -Force
 ```
 
-**The zip never goes stale.** `python deploy/build_skill_zip.py` rebuilds it the same way every time (sorted files, fixed dates), and stage 4 runs it with `--check`, which fails the build if the zip no longer matches the skill folder.
+**The zip never goes stale.** `python deploy/build_skill_zip.py` rebuilds the zips the same way every time (sorted files, fixed dates), and stage 4 runs it with `--check`, which fails the build if a zip no longer matches its skill folder. Each zip also carries the MIT `LICENSE`.
 
 ## Automatic releases
 
@@ -455,3 +457,25 @@ ansible-playbook release.yml -K
 ```
 
 The release script was tested before installing, in a container with fake `k3s` and `sudo`. Inputs such as `sha256:x; reboot`, `<digest>;id`, `$(id)` and upper-case hex are refused with exit code 2. Any other command goes to `rrsync` as before, a digest already running changes nothing, and a new digest updates the Deployment.
+
+### 25. The `/badger-iso27001` skill
+
+The second skill is built like the first: three plain files in `.claude/skills/badger-iso27001/`, started by typing **`/badger-iso27001`**. It writes `compliance.md`, a gap assessment of the repository against ISO/IEC 27001:2022 Annex A.
+
+| File | Role |
+|---|---|
+| `SKILL.md` | makes the `/badger-iso27001` command, the rules and the steps: map the project, reuse `audit.md` if `/badger-audit` already ran, assess each control, write `compliance.md` |
+| `controls.md` | the Annex A controls a repository can give evidence for (10 organisational, 21 technological), with the evidence to look for, and the controls that are never assessable from code |
+| `template.md` | the exact layout of `compliance.md`: summary by status, each control with its evidence, what is missing and the next step |
+
+Each control gets one status: **COVERED** (clear evidence, cited as `file:line`), **PARTIAL** (part of the control is missing, and the report says which), **MISSING** (the control applies and there is no evidence) or **NOT ASSESSABLE** (a repository cannot prove it: people controls 6.1 to 6.8, physical controls 7.1 to 7.14, and organisational controls that need signed documents or interviews).
+
+The honest limits are part of the skill. It never writes that a project is compliant or certified, because only an accredited body can certify an organisation's ISMS, not a repository. A document that only states an intention, such as a training plan, is cited as a lead but does not make a control COVERED.
+
+Install it from the website or with the same commands as step 23, using `badger-iso27001.zip`:
+
+```bash
+mkdir -p ~/.claude/skills
+curl -fsSL -o /tmp/badger-iso27001.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip
+unzip -o /tmp/badger-iso27001.zip -d ~/.claude/skills
+```

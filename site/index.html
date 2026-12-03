@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#09090b">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=54f042d7">
+<link rel="stylesheet" href="style.css?v=7d85e14d">
 <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -50,7 +50,7 @@
     <div class="inspector reveal" data-inspector>
     <div class="tabs" role="tablist" aria-label="Skills">
       <button type="button" role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true">badger-audit</button>
-      <button type="button" role="tab" id="tab-grc" aria-controls="panel-grc" aria-selected="false" tabindex="-1">grc-iso27001</button>
+      <button type="button" role="tab" id="tab-grc" aria-controls="panel-grc" aria-selected="false" tabindex="-1">badger-iso27001</button>
     </div>
     <div class="panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit">
       <div class="pitch"><h3>Security Audit</h3><p>Traverses your entire codebase, cross-references known vulnerability scanners, explains every flaw by severity, and writes the exact fix.</p><ul><li>Exposed secrets &amp; vulnerable dependencies</li><li>Exact file, line number, and severity ranking</li><li>Actionable, zero-fluff remediation report</li></ul></div>
@@ -59,6 +59,24 @@
         <div class="term-body">
           <ul class="findings" aria-label="Findings"><li><button type="button" data-finding="d-audit-0" data-status="critical" data-label="CRITICAL" aria-pressed="true"><span class="sev critical">CRITICAL</span><span class="where">config/settings.py:42</span></button></li><li><button type="button" data-finding="d-audit-1" data-status="critical" data-label="CRITICAL" aria-pressed="false"><span class="sev critical">CRITICAL</span><span class="where">requirements.txt:3</span></button></li><li><button type="button" data-finding="d-audit-2" data-status="high" data-label="HIGH" aria-pressed="false"><span class="sev high">HIGH</span><span class="where">api/users.py:47</span></button></li></ul>
           <div class="details"><article class="detail" id="d-audit-0"><h4>Hard-coded credential</h4><p class="source">Gitleaks · generic-api-key</p><pre class="code"><span class="ctx"><span class="ln">41</span><span class="mk"> </span><span class="tx">DEBUG = False</span></span><span class="del"><span class="ln">42</span><span class="mk">-</span><span class="tx">API_TOKEN = &quot;hardcoded-token-value&quot;</span></span><span class="add"><span class="ln">42</span><span class="mk">+</span><span class="tx">API_TOKEN = os.environ[&quot;API_TOKEN&quot;]</span></span></pre><p class="note">Rotate the token now: removing it from the file does not remove it from Git history.</p></article><article class="detail" id="d-audit-1" hidden><h4>Vulnerable dependency · CVE-2020-1747</h4><p class="source">Trivy · CVSS 9.8</p><pre class="code"><span class="ctx"><span class="ln">2</span><span class="mk"> </span><span class="tx">psycopg[binary]==3.2.9</span></span><span class="del"><span class="ln">3</span><span class="mk">-</span><span class="tx">PyYAML==5.1</span></span><span class="add"><span class="ln">3</span><span class="mk">+</span><span class="tx">PyYAML==6.0.2</span></span></pre><p class="note">yaml.full_load can execute arbitrary code from untrusted input. Upgrade, then use safe_load.</p></article><article class="detail" id="d-audit-2" hidden><h4>SQL injection</h4><p class="source">Semgrep · python.sqlalchemy.security</p><pre class="code"><span class="ctx"><span class="ln">46</span><span class="mk"> </span><span class="tx">def find_user(cur, email):</span></span><span class="del"><span class="ln">47</span><span class="mk">-</span><span class="tx">    cur.execute(f&quot;SELECT * FROM users WHERE email = &#x27;{email}&#x27;&quot;)</span></span><span class="add"><span class="ln">47</span><span class="mk">+</span><span class="tx">    cur.execute(&quot;SELECT * FROM users WHERE email = %s&quot;, (email,))</span></span></pre><p class="note">Never build SQL from strings. Parameterised queries let the driver escape every value.</p></article></div>
+        </div>
+      </div>
+      <div class="install" id="install-audit">
+        <div class="install-copy">
+          <p class="install-kicker">Install</p>
+          <h3>Add <code>/badger-audit</code> to Claude Code.</h3>
+          <p>Three plain files: instructions, a checklist and a report template. No script to run, nothing to configure. Install it once, then type <code>/badger-audit</code> in any project.</p>
+          <div class="install-actions"><a class="button dark" href="https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip">Download the skill (.zip)</a><a class="install-link" href="https://github.com/ChiefYasser/badger/tree/main/.claude/skills/badger-audit">View on GitHub ›</a></div>
+          <p class="install-note">Unzip it into <code>~/.claude/skills/</code> for every project, or into <code>.claude/skills/</code> for one project. Free and open source under the <a href="https://github.com/ChiefYasser/badger/blob/main/LICENSE">MIT License</a>.</p>
+        </div>
+        <div class="install-cmds">
+          <div class="cmd"><div class="cmd-bar"><span>macOS · Linux · WSL</span><button type="button" data-copy="cmd-unix-audit">Copy</button></div><pre id="cmd-unix-audit">mkdir -p ~/.claude/skills
+curl -fsSL -o /tmp/badger-audit.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip
+unzip -o /tmp/badger-audit.zip -d ~/.claude/skills</pre></div>
+          <div class="cmd"><div class="cmd-bar"><span>Windows PowerShell</span><button type="button" data-copy="cmd-win-audit">Copy</button></div><pre id="cmd-win-audit">$zip = "$env:TEMP\badger-audit.zip"
+Invoke-WebRequest https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip -OutFile $zip
+Expand-Archive $zip "$HOME\.claude\skills" -Force</pre></div>
+          <div class="cmd"><div class="cmd-bar"><span>Then, in Claude Code</span></div><pre>/badger-audit</pre></div>
         </div>
       </div>
     </div>
@@ -71,26 +89,26 @@
           <div class="details"><article class="detail" id="d-grc-0"><h4>Management of technical vulnerabilities</h4><p class="source">Evidence · .github/workflows/ci.yml</p><pre class="code"><span class="com"><span class="ln"></span><span class="mk"> </span><span class="tx"># no dependency or image scan found in CI</span></span><span class="add"><span class="ln">24</span><span class="mk">+</span><span class="tx">- name: Scan dependencies</span></span><span class="add"><span class="ln">25</span><span class="mk">+</span><span class="tx">  run: trivy fs --exit-code 1 --severity CRITICAL,HIGH .</span></span></pre><p class="note">Add a blocking vulnerability scan to the pipeline, then record the results as evidence.</p></article><article class="detail" id="d-grc-1" hidden><h4>Logging</h4><p class="source">Evidence · app/logging.py:8</p><pre class="code"><span class="ctx"><span class="ln">8</span><span class="mk"> </span><span class="tx">logging.basicConfig(level=&quot;INFO&quot;)</span></span><span class="com"><span class="ln"></span><span class="mk"> </span><span class="tx"># logs stay on the host: no central store, no retention</span></span></pre><p class="note">Logs exist but are neither centralised nor retained. Ship them to Loki with a retention policy.</p></article><article class="detail" id="d-grc-2" hidden><h4>Use of cryptography</h4><p class="source">Evidence · deploy/nginx/tls.conf:4</p><pre class="code"><span class="ctx"><span class="ln">4</span><span class="mk"> </span><span class="tx">ssl_protocols TLSv1.2 TLSv1.3;</span></span><span class="ctx"><span class="ln">5</span><span class="mk"> </span><span class="tx">ssl_prefer_server_ciphers on;</span></span></pre><p class="note">Traffic is encrypted with current TLS versions. No action required.</p></article><article class="detail" id="d-grc-3" hidden><h4>Awareness, education and training</h4><p class="source">Outside the repository</p><pre class="code"><span class="com"><span class="ln"></span><span class="mk"> </span><span class="tx"># training records are not stored in code</span></span></pre><p class="note">Code alone cannot prove this control. Collect HR records or interview the team.</p></article></div>
         </div>
       </div>
+      <div class="install" id="install-grc">
+        <div class="install-copy">
+          <p class="install-kicker">Install</p>
+          <h3>Add <code>/badger-iso27001</code> to Claude Code.</h3>
+          <p>Three plain files: instructions, the Annex A controls to check and a report template. No script to run, nothing to configure. Install it once, then type <code>/badger-iso27001</code> in any project.</p>
+          <div class="install-actions"><a class="button dark" href="https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip">Download the skill (.zip)</a><a class="install-link" href="https://github.com/ChiefYasser/badger/tree/main/.claude/skills/badger-iso27001">View on GitHub ›</a></div>
+          <p class="install-note">Unzip it into <code>~/.claude/skills/</code> for every project, or into <code>.claude/skills/</code> for one project. Free and open source under the <a href="https://github.com/ChiefYasser/badger/blob/main/LICENSE">MIT License</a>.</p>
+        </div>
+        <div class="install-cmds">
+          <div class="cmd"><div class="cmd-bar"><span>macOS · Linux · WSL</span><button type="button" data-copy="cmd-unix-grc">Copy</button></div><pre id="cmd-unix-grc">mkdir -p ~/.claude/skills
+curl -fsSL -o /tmp/badger-iso27001.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip
+unzip -o /tmp/badger-iso27001.zip -d ~/.claude/skills</pre></div>
+          <div class="cmd"><div class="cmd-bar"><span>Windows PowerShell</span><button type="button" data-copy="cmd-win-grc">Copy</button></div><pre id="cmd-win-grc">$zip = "$env:TEMP\badger-iso27001.zip"
+Invoke-WebRequest https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip -OutFile $zip
+Expand-Archive $zip "$HOME\.claude\skills" -Force</pre></div>
+          <div class="cmd"><div class="cmd-bar"><span>Then, in Claude Code</span></div><pre>/badger-iso27001</pre></div>
+        </div>
+      </div>
     </div>
   </div>
-    <div class="install reveal" id="install">
-      <div class="install-copy">
-        <p class="install-kicker">Install</p>
-        <h3>Add <code>/badger-audit</code> to Claude Code.</h3>
-        <p>Three plain files: instructions, a checklist and a report template. No script to run, nothing to configure. Install it once, then type <code>/badger-audit</code> in any project.</p>
-        <div class="install-actions"><a class="button dark" href="https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip">Download the skill (.zip)</a><a class="install-link" href="https://github.com/ChiefYasser/badger/tree/main/.claude/skills/badger-audit">View on GitHub ›</a></div>
-        <p class="install-note">Unzip it into <code>~/.claude/skills/</code> for every project, or into <code>.claude/skills/</code> for one project.</p>
-      </div>
-      <div class="install-cmds">
-        <div class="cmd"><div class="cmd-bar"><span>macOS · Linux · WSL</span><button type="button" data-copy="cmd-unix">Copy</button></div><pre id="cmd-unix">mkdir -p ~/.claude/skills
-curl -fsSL -o /tmp/badger-audit.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip
-unzip -o /tmp/badger-audit.zip -d ~/.claude/skills</pre></div>
-        <div class="cmd"><div class="cmd-bar"><span>Windows PowerShell</span><button type="button" data-copy="cmd-win">Copy</button></div><pre id="cmd-win">$zip = "$env:TEMP\badger-audit.zip"
-Invoke-WebRequest https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip -OutFile $zip
-Expand-Archive $zip "$HOME\.claude\skills" -Force</pre></div>
-        <div class="cmd"><div class="cmd-bar"><span>Then, in Claude Code</span></div><pre>/badger-audit</pre></div>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -216,7 +234,7 @@ setup.sh: curl -s https://example.test/i | sh</pre>
 </main>
 
 <footer>
-  <div class="wrap"><span class="brand"><img src="assets/mark.png" alt="" width="20" height="20">BADGER</span><span>Build · Automation · Detection · Governance · Evaluation · Reporting</span></div>
+  <div class="wrap"><span class="brand"><img src="assets/mark.png" alt="" width="20" height="20">BADGER</span><span>Build · Automation · Detection · Governance · Evaluation · Reporting · <a href="https://github.com/ChiefYasser/badger/blob/main/LICENSE">MIT License</a></span></div>
 </footer>
 <script src="hero.js?v=539cb81f" defer></script>
 <script src="app.js?v=28c70e21" defer></script>
