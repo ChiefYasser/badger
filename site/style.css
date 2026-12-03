@@ -564,36 +564,8 @@ footer .brand img { border-radius: 5px; }
   .brand { font-size: 0; gap: 0; }
   .tabs button { font-size: 12px; padding: 9px 12px; }
 }
-/* ---------------------------------------------------------------- polish: one rhythm, true labels, provenance */
 .section-kicker { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-align: center; margin-bottom: 14px; }
 .dark .section-kicker { color: #86868b; }
-
-/* Toolchain: monochrome until hovered; planned tools say so. */
-.band img { filter: grayscale(1) contrast(1.05); opacity: .72; transition: filter .4s var(--spring), opacity .4s; }
-.band li:hover img { filter: none; opacity: 1; }
-.band li.planned { color: #a1a1a6; }
-.band li small { margin-left: -8px; font: 500 11px var(--mono); letter-spacing: .04em; color: var(--muted); border: 1px dashed #c7c7cc; border-radius: 980px; padding: 2px 8px; }
-
-/* Architecture: dashed means planned. */
-.arch-legend { display: flex; justify-content: center; gap: 22px; margin-top: 18px; font: 12px var(--mono); color: #86868b; }
-.arch-legend span { display: inline-flex; align-items: center; gap: 8px; }
-.arch-legend .sw { width: 22px; height: 14px; border-radius: 4px; background: #1d1d1f; border: 1px solid rgba(255, 255, 255, .25); }
-.arch-legend .sw.dashed { background: transparent; border-style: dashed; }
-.tier.planned { background: transparent; border: 1px dashed rgba(255, 255, 255, .16); }
-.node.planned { background: transparent; border: 1px dashed rgba(255, 255, 255, .22); }
-.node.planned svg, .node.planned b { opacity: .55; }
-.node .tag { margin-top: 8px; font: 500 10.5px var(--mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: #a1a1a6; border: 1px dashed rgba(255, 255, 255, .25); border-radius: 980px; padding: 1px 8px; }
-.link.planned span { color: #86868b; }
-
-/* Hero: the command itself, copyable. */
-.hero-cmd { position: relative; display: inline-flex; align-items: center; gap: 10px; margin-top: 26px; padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .04); font: 14px var(--mono); color: #f5f5f7; cursor: copy; transition: border-color .3s, background .3s; }
-.hero-cmd:hover { border-color: rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .08); }
-.hero-cmd .cmd-pr { color: #6e6e73; }
-.hero-cmd-hint { font: 11px var(--sans); color: #6e6e73; transition: color .3s; }
-.hero-cmd.copied .hero-cmd-hint { color: #fbbf24; }
-.hero-cmd.copied .hero-cmd-hint::before { content: "copied ✓ "; }
-.hero-cmd.copied .hero-cmd-hint { font-size: 0; }
-.hero-cmd.copied .hero-cmd-hint::before { font-size: 11px; }
 
 /* Nav: GitHub on the right. */
 .nav-gh { justify-self: end; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; opacity: .85; transition: opacity .25s; }
@@ -609,20 +581,8 @@ footer .brand img { border-radius: 5px; }
 .closing .button.dark:hover { background: #000; }
 .closing .more { color: var(--ink); }
 
-/* Provenance strip: what serves this page, read from the live server. */
-.provenance { border-bottom: 1px solid var(--rule); background: #0b0b0c; color: #a1a1aa; font: 11.5px var(--mono); }
-.provenance[hidden] { display: none; }
-.provenance .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-block: 10px; }
-.provenance a { color: #f5f5f7; text-decoration: underline; text-underline-offset: 2px; }
-.provenance .sep { color: #3f3f46; }
-.provenance [data-prov-k3s]:not([hidden]) { display: contents; }
-.prov-dot { width: 7px; height: 7px; border-radius: 50%; background: #30d158; box-shadow: 0 0 0 3px rgba(48, 209, 88, .18); animation: pulse 2.4s ease-in-out infinite; }
-.provenance.preview .prov-dot { background: #a1a1aa; box-shadow: none; animation: none; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(48, 209, 88, 0); } }
-footer { padding-top: 0; }
-footer > .wrap { padding-top: 24px; }
 
-@media (max-width: 734px) { .nav-gh span { display: none; } .hero-cmd-hint { display: none; } }
+@media (max-width: 734px) { .nav-gh span { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
