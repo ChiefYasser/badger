@@ -26,19 +26,32 @@
         src: "{{ keys_file }}"
       register: keys_raw
 
-    - name: Find the key and its current rrsync command
+    - name: Find the key and its current forced command
       ansible.builtin.set_fact:
-        ci_key: "{{ keys_text | regex_search('(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) \\S+') }}"
-        rrsync_cmd: >-
-          {{ (keys_text | regex_search('command=\"([^\"]*rrsync[^\"]*)\"', '\\1') or [''])[0]
-             or '/usr/bin/rrsync -wo /var/www/badger' }}
+        ci_key: >-
+          {{ (keys_text | regex_findall('(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) [A-Za-z0-9+/=]+') + [''])[0] }}
+        current_cmd: >-
+          {{ (keys_text | regex_findall('command="([^"]*)"') + [''])[0] }}
+        key_lines: "{{ keys_text.splitlines() | select('search', '(ssh-|ecdsa-)') | list | length }}"
       vars:
         keys_text: "{{ keys_raw.content | b64decode }}"
 
-    - name: Stop if the key was not found
+    - name: Show what the badger-ci key may run today
+      ansible.builtin.debug:
+        msg: "keys: {{ key_lines }}, type: {{ ci_key.split(' ')[0] | default('none') }}, forced command: {{ current_cmd | default('', true) or 'NONE' }}"
+
+    # Only an rrsync key (from deploy/setup-vps.sh) or an already gated key is changed, never a guess.
+    - name: Stop unless it is exactly one key, restricted to rrsync or already gated
       ansible.builtin.assert:
-        that: ci_key | length > 0
-        fail_msg: "No SSH key found in {{ keys_file }}"
+        that:
+          - key_lines | int == 1
+          - ci_key | length > 0
+          - "'rrsync' in current_cmd or current_cmd == '/usr/local/sbin/badger-ci-gate'"
+        fail_msg: "Unexpected {{ keys_file }}: send this output, nothing was changed."
+
+    - name: Keep the rrsync command the key has today
+      ansible.builtin.set_fact:
+        rrsync_cmd: "{{ current_cmd if 'rrsync' in current_cmd else '/usr/bin/rrsync -wo /var/www/badger' }}"
 
     - name: Install the release script
       ansible.builtin.copy:
