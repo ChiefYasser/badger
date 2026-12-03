@@ -255,31 +255,76 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 
 /* ---------------------------------------------------------------- install */
 .installs { margin-top: 96px; padding-top: 64px; border-top: 1px solid var(--rule); }
-.installs-head { max-width: 640px; margin: 0 auto 40px; text-align: center; }
+.installs-head { max-width: 640px; margin: 0 auto 44px; text-align: center; }
 .install-kicker { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .installs-head h3 { margin-top: 10px; font-size: 32px; letter-spacing: -.02em; }
 .installs-head p:last-child { margin-top: 12px; color: var(--muted); }
-.installs a:not(.button) { text-decoration: underline; text-underline-offset: 2px; }
+.installs-head a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .installs code { font: .92em var(--mono); }
+.icon { width: 16px; height: 16px; flex: none; }
+
 .install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
-.install-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 28px; border: 1px solid var(--rule); border-radius: 20px; background: var(--white); }
-.install-card h4 { font-size: 22px; letter-spacing: -.01em; }
-.install-card h4 code { font-size: 1em; }
-.install-what { color: var(--muted); font-size: 15px; }
-.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 6px 0 4px; }
-.installs .button.dark { display: inline-block; background: var(--ink); color: #fff; }
+.install-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; text-align: left; padding: 30px; border: 1px solid var(--rule); border-radius: 22px; background: var(--white); transition: border-color .35s var(--spring), box-shadow .35s var(--spring); }
+.install-card:hover { border-color: #a1a1a6; box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .25); }
+.install-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.install-title h4 { font-size: 22px; letter-spacing: -.01em; min-width: 0; }
+.install-title h4 code { font-size: 1em; }
+.pill { flex: none; font: 500 12px var(--mono); padding: 4px 10px; border-radius: 980px; background: var(--gray); border: 1px solid var(--rule); color: var(--ink); }
+.install-what { color: var(--muted); font-size: 15px; min-height: 3em; }
+.install-files { color: var(--ink); }
+
+.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.installs .button.dark { display: inline-flex; align-items: center; gap: 9px; background: var(--ink); color: #fff; }
 .installs .button.dark:hover { background: #000; }
-.installs .install-link { font-weight: 500; color: var(--ink); text-decoration: none; }
-.installs .install-link:hover { text-decoration: underline; }
-.install-then { margin-top: auto; padding-top: 4px; font-size: 14px; color: var(--muted); }
-.cmd { background: #111113; color: #f5f5f7; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; overflow: hidden; }
-.cmd-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 14px; border-bottom: 1px solid rgba(255, 255, 255, .08); font: 12px var(--mono); color: #a1a1aa; }
-.cmd-bar button { flex: none; font: 12px var(--mono); color: #f5f5f7; padding: 4px 12px; border-radius: 980px; border: 1px solid rgba(255, 255, 255, .16); transition: background .25s var(--spring); }
-.cmd-bar button:hover { background: rgba(255, 255, 255, .08); }
-/* Long commands wrap instead of scrolling; Copy still copies the original lines. */
-.cmd pre { padding: 12px 14px; font: 12px/1.7 var(--mono); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.install-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--ink); }
+.install-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The terminal: one per card, an OS switch in its header. */
+.term2 { background: #111113; color: #e4e4e7; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; overflow: hidden; }
+.term2-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.os-switch { display: flex; gap: 2px; padding: 2px; min-width: 0; border-radius: 9px; background: rgba(255, 255, 255, .06); }
+.os-switch button { font: 11.5px var(--mono); white-space: nowrap; padding: 5px 10px; border-radius: 7px; color: #a1a1aa; transition: background .3s var(--spring), color .3s; }
+.os-switch button:hover { color: #f5f5f7; }
+.os-switch button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: #fff; }
+.copy { display: inline-flex; align-items: center; gap: 6px; flex: none; font: 12px var(--mono); color: #e4e4e7; padding: 5px 11px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .14); transition: background .25s var(--spring), border-color .25s, color .25s; }
+.copy:hover { background: rgba(255, 255, 255, .08); }
+.copy.copied { color: #fff; border-color: rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .1); }
+.copy .icon { width: 14px; height: 14px; }
+
+/* One command per line, scrolled sideways if long, never wrapped mid-URL. */
+.cmds { text-align: left; padding: 14px 16px; font: 12.5px/1.8 var(--mono); letter-spacing: 0; white-space: pre; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+.cmds::-webkit-scrollbar { height: 6px; }
+.cmds::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 6px; }
+.cmds::-webkit-scrollbar-track { background: transparent; }
+.cmds[hidden] { display: none; }
+.cmd-line { display: block; }
+.cmd-pr { color: #52525b; user-select: none; -webkit-user-select: none; }
+.t-c { color: #fff; font-weight: 600; }
+.t-f { color: #a1a1aa; }
+.t-u { color: #8e8e93; }
+.t-v { color: #e4e4e7; font-weight: 600; }
+.t-s { color: #d4d4d8; }
+
+/* Final step, with the command as a click-to-copy pill. */
+.install-then { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; font-size: 14px; color: var(--muted); }
+.step { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); margin-right: 4px; }
+.cmd-pill { position: relative; font: 500 13px var(--mono); color: var(--ink); padding: 3px 10px; border-radius: 8px; background: var(--gray); border: 1px solid var(--rule); cursor: copy; transition: border-color .25s, background .25s; }
+.cmd-pill:hover { border-color: #a1a1a6; background: #fff; }
+.cmd-pill::after { content: "Click to copy"; position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translate(-50%, 4px); padding: 4px 8px; border-radius: 6px; background: var(--ink); color: #fff; font: 11px var(--sans); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s var(--spring); }
+.cmd-pill:hover::after, .cmd-pill:focus-visible::after, .cmd-pill.copied::after { opacity: 1; transform: translate(-50%, 0); }
+.cmd-pill.copied::after { content: "Copied ✓"; }
+
 footer a { text-decoration: underline; text-underline-offset: 2px; }
-@media (max-width: 900px) { .install-grid { grid-template-columns: minmax(0, 1fr); } .install-card { padding: 22px; } }
+@media (max-width: 900px) {
+  .install-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .install-card { padding: 22px; }
+  .install-what { min-height: 0; }
+}
+@media (max-width: 420px) {
+  .os-switch button { padding: 5px 7px; font-size: 11px; }
+  .copy [data-copy-label] { display: none; }
+  .copy.copied [data-copy-label] { display: inline; }
+}
 
 @media (max-width: 1180px) { .split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 734px) {

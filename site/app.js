@@ -197,15 +197,60 @@
     submit(cases.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })[0]);
   }
 
-  // Copy buttons of the install commands.
-  document.querySelectorAll("[data-copy]").forEach(function (button) {
-    button.addEventListener("click", function () {
-      var text = document.getElementById(button.getAttribute("data-copy")).textContent;
-      if (!navigator.clipboard) { return; }
-      navigator.clipboard.writeText(text).then(function () {
-        button.textContent = "Copied";
-        setTimeout(function () { button.textContent = "Copy"; }, 1600);
+  // Install section: one OS switch shared by every card, copy without the prompts, copy pills.
+  var terms = Array.prototype.slice.call(document.querySelectorAll("[data-term]"));
+  if (terms.length) {
+    var setOs = function (os) {
+      terms.forEach(function (term) {
+        term.querySelectorAll("[data-os]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.getAttribute("data-os") === os));
+        });
+        term.querySelectorAll("[data-os-panel]").forEach(function (panel) {
+          panel.hidden = panel.getAttribute("data-os-panel") !== os;
+        });
+      });
+    };
+    var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+    setOs(/win/i.test(platform) ? "win" : "unix");
+    terms.forEach(function (term) {
+      term.querySelectorAll("[data-os]").forEach(function (b) {
+        b.addEventListener("click", function () { setOs(b.getAttribute("data-os")); });
       });
     });
-  });
+
+    var copy = function (text, done) {
+      if (!navigator.clipboard) { return; }
+      navigator.clipboard.writeText(text).then(done);
+    };
+    terms.forEach(function (term) {
+      var button = term.querySelector("[data-copy-term]");
+      var label = button.querySelector("[data-copy-label]");
+      var timer;
+      button.addEventListener("click", function () {
+        var panel = term.querySelector("[data-os-panel]:not([hidden])");
+        // Each line without its "$ " or "> " prompt, so the copied text runs as is.
+        var lines = Array.prototype.map.call(panel.querySelectorAll(".cmd-line"), function (ln) {
+          var clone = ln.cloneNode(true);
+          clone.querySelectorAll(".cmd-pr").forEach(function (p) { p.remove(); });
+          return clone.textContent;
+        });
+        copy(lines.join("\n") + "\n", function () {
+          button.classList.add("copied");
+          label.textContent = "Copied ✓";
+          clearTimeout(timer);
+          timer = setTimeout(function () { button.classList.remove("copied"); label.textContent = "Copy"; }, 2000);
+        });
+      });
+    });
+    document.querySelectorAll("[data-copy-text]").forEach(function (pill) {
+      var timer;
+      pill.addEventListener("click", function () {
+        copy(pill.getAttribute("data-copy-text"), function () {
+          pill.classList.add("copied");
+          clearTimeout(timer);
+          timer = setTimeout(function () { pill.classList.remove("copied"); }, 2000);
+        });
+      });
+    });
+  }
 })();

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#09090b">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=533881a4">
+<link rel="stylesheet" href="style.css?v=24100234">
 <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -81,28 +81,32 @@
       </div>
       <div class="install-grid">
         <article class="install-card" aria-labelledby="install-audit-title">
-          <h4 id="install-audit-title"><code>/badger-audit</code></h4>
-          <p class="install-what">Security audit of a codebase, written to <code>audit.md</code>.</p>
-          <div class="install-actions"><a class="button dark" href="https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip">Download the skill (.zip)</a><a class="install-link" href="https://github.com/ChiefYasser/badger/tree/main/.claude/skills/badger-audit">View on GitHub ›</a></div>
-          <div class="cmd"><div class="cmd-bar"><span>macOS · Linux · WSL</span><button type="button" data-copy="cmd-unix-audit">Copy</button></div><pre id="cmd-unix-audit">mkdir -p ~/.claude/skills
-curl -fsSL -o /tmp/badger-audit.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip
-unzip -o /tmp/badger-audit.zip -d ~/.claude/skills</pre></div>
-          <div class="cmd"><div class="cmd-bar"><span>Windows PowerShell</span><button type="button" data-copy="cmd-win-audit">Copy</button></div><pre id="cmd-win-audit">$zip = "$env:TEMP\badger-audit.zip"
-Invoke-WebRequest https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip -OutFile $zip
-Expand-Archive $zip "$HOME\.claude\skills" -Force</pre></div>
-          <p class="install-then">Then type <code>/badger-audit</code> in Claude Code.</p>
+          <div class="install-title"><h4 id="install-audit-title"><code>/badger-audit</code></h4><span class="pill">audit.md</span></div>
+          <p class="install-what">Security audit of a codebase: secrets, dependencies, injections, configuration. <span class="install-files">3 plain files.</span></p>
+          <div class="install-actions"><a class="button dark with-icon" href="https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 11.5v1A1.5 1.5 0 0 0 4 14h8a1.5 1.5 0 0 0 1.5-1.5v-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Download the skill (.zip)</a><a class="install-link" href="https://github.com/ChiefYasser/badger/tree/main/.claude/skills/badger-audit">View on GitHub<span aria-hidden="true">›</span></a></div>
+          <div class="term2" data-term>
+            <div class="term2-bar">
+              <div class="os-switch" role="group" aria-label="Operating system"><button type="button" data-os="unix" aria-pressed="true">macOS / Linux / WSL</button><button type="button" data-os="win" aria-pressed="false">Windows PowerShell</button></div>
+              <button type="button" class="copy" data-copy-term aria-label="Copy the commands"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span data-copy-label>Copy</span></button>
+            </div>
+            <pre class="cmds" data-os-panel="unix"><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">$ </span><span class="t-c">mkdir</span> <span class="t-f">-p</span> ~/.claude/skills</span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">$ </span><span class="t-c">curl</span> <span class="t-f">-fsSL -o</span> /tmp/badger-audit.zip <span class="t-u">https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip</span></span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">$ </span><span class="t-c">unzip</span> <span class="t-f">-o</span> /tmp/badger-audit.zip <span class="t-f">-d</span> ~/.claude/skills</span></pre>
+            <pre class="cmds" data-os-panel="win" hidden><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">> </span><span class="t-v">$zip</span> = <span class="t-s">"$env:TEMP\badger-audit.zip"</span></span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">> </span><span class="t-c">Invoke-WebRequest</span> <span class="t-u">https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip</span> <span class="t-f">-OutFile</span> <span class="t-v">$zip</span></span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">> </span><span class="t-c">Expand-Archive</span> <span class="t-v">$zip</span> <span class="t-s">"$HOME\.claude\skills"</span> <span class="t-f">-Force</span></span></pre>
+          </div>
+          <p class="install-then"><span class="step">Then</span>type <button type="button" class="cmd-pill" data-copy-text="/badger-audit" aria-label="Copy /badger-audit">/badger-audit</button> in Claude Code.</p>
         </article>
         <article class="install-card" aria-labelledby="install-grc-title">
-          <h4 id="install-grc-title"><code>/badger-iso27001</code></h4>
-          <p class="install-what">ISO/IEC 27001 gap assessment, written to <code>compliance.md</code>.</p>
-          <div class="install-actions"><a class="button dark" href="https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip">Download the skill (.zip)</a><a class="install-link" href="https://github.com/ChiefYasser/badger/tree/main/.claude/skills/badger-iso27001">View on GitHub ›</a></div>
-          <div class="cmd"><div class="cmd-bar"><span>macOS · Linux · WSL</span><button type="button" data-copy="cmd-unix-grc">Copy</button></div><pre id="cmd-unix-grc">mkdir -p ~/.claude/skills
-curl -fsSL -o /tmp/badger-iso27001.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip
-unzip -o /tmp/badger-iso27001.zip -d ~/.claude/skills</pre></div>
-          <div class="cmd"><div class="cmd-bar"><span>Windows PowerShell</span><button type="button" data-copy="cmd-win-grc">Copy</button></div><pre id="cmd-win-grc">$zip = "$env:TEMP\badger-iso27001.zip"
-Invoke-WebRequest https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip -OutFile $zip
-Expand-Archive $zip "$HOME\.claude\skills" -Force</pre></div>
-          <p class="install-then">Then type <code>/badger-iso27001</code> in Claude Code.</p>
+          <div class="install-title"><h4 id="install-grc-title"><code>/badger-iso27001</code></h4><span class="pill">compliance.md</span></div>
+          <p class="install-what">ISO/IEC 27001:2022 gap assessment against Annex A, with evidence. <span class="install-files">3 plain files.</span></p>
+          <div class="install-actions"><a class="button dark with-icon" href="https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 11.5v1A1.5 1.5 0 0 0 4 14h8a1.5 1.5 0 0 0 1.5-1.5v-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Download the skill (.zip)</a><a class="install-link" href="https://github.com/ChiefYasser/badger/tree/main/.claude/skills/badger-iso27001">View on GitHub<span aria-hidden="true">›</span></a></div>
+          <div class="term2" data-term>
+            <div class="term2-bar">
+              <div class="os-switch" role="group" aria-label="Operating system"><button type="button" data-os="unix" aria-pressed="true">macOS / Linux / WSL</button><button type="button" data-os="win" aria-pressed="false">Windows PowerShell</button></div>
+              <button type="button" class="copy" data-copy-term aria-label="Copy the commands"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span data-copy-label>Copy</span></button>
+            </div>
+            <pre class="cmds" data-os-panel="unix"><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">$ </span><span class="t-c">mkdir</span> <span class="t-f">-p</span> ~/.claude/skills</span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">$ </span><span class="t-c">curl</span> <span class="t-f">-fsSL -o</span> /tmp/badger-iso27001.zip <span class="t-u">https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip</span></span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">$ </span><span class="t-c">unzip</span> <span class="t-f">-o</span> /tmp/badger-iso27001.zip <span class="t-f">-d</span> ~/.claude/skills</span></pre>
+            <pre class="cmds" data-os-panel="win" hidden><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">> </span><span class="t-v">$zip</span> = <span class="t-s">"$env:TEMP\badger-iso27001.zip"</span></span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">> </span><span class="t-c">Invoke-WebRequest</span> <span class="t-u">https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip</span> <span class="t-f">-OutFile</span> <span class="t-v">$zip</span></span><span class="cmd-line"><span class="cmd-pr" aria-hidden="true">> </span><span class="t-c">Expand-Archive</span> <span class="t-v">$zip</span> <span class="t-s">"$HOME\.claude\skills"</span> <span class="t-f">-Force</span></span></pre>
+          </div>
+          <p class="install-then"><span class="step">Then</span>type <button type="button" class="cmd-pill" data-copy-text="/badger-iso27001" aria-label="Copy /badger-iso27001">/badger-iso27001</button> in Claude Code.</p>
         </article>
       </div>
     </div>
@@ -234,6 +238,6 @@ setup.sh: curl -s https://example.test/i | sh</pre>
   <div class="wrap"><span class="brand"><img src="assets/mark.png" alt="" width="20" height="20">BADGER</span><span>Build · Automation · Detection · Governance · Evaluation · Reporting · <a href="https://github.com/ChiefYasser/badger/blob/main/LICENSE">MIT License</a></span></div>
 </footer>
 <script src="hero.js?v=539cb81f" defer></script>
-<script src="app.js?v=28c70e21" defer></script>
+<script src="app.js?v=86a6f6b6" defer></script>
 </body>
 </html>
