@@ -415,20 +415,20 @@ The rules the agent follows: it never runs or changes the audited code (`audit.m
 
 **Use it.** Inside this repository the skill is already there: open Claude Code and type `/badger-audit` (or `/badger-audit some/folder`).
 
-**Install it anywhere.** The website offers the skill as a zip, `https://badger.snmi.sarl/downloads/badger-audit.zip`, with the install commands and a download button:
+**Install it anywhere.** The skill is downloaded from this GitHub repository as a zip, [`downloads/badger-audit.zip`](downloads/badger-audit.zip). The website shows these commands with a download button:
 
 ```bash
 # macOS, Linux, WSL
 mkdir -p ~/.claude/skills
-curl -fsSL -o /tmp/badger-audit.zip https://badger.snmi.sarl/downloads/badger-audit.zip
+curl -fsSL -o /tmp/badger-audit.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip
 unzip -o /tmp/badger-audit.zip -d ~/.claude/skills
 ```
 
 ```powershell
 # Windows PowerShell
 $zip = "$env:TEMP\badger-audit.zip"
-Invoke-WebRequest https://badger.snmi.sarl/downloads/badger-audit.zip -OutFile $zip
+Invoke-WebRequest https://github.com/ChiefYasser/badger/raw/main/downloads/badger-audit.zip -OutFile $zip
 Expand-Archive $zip "$HOME\.claude\skills" -Force
 ```
 
-**The zip never goes stale.** `python deploy/build_skill_zip.py` builds it the same way every time (sorted files, fixed dates), and stage 4 (`tests/check_site.py`) fails the build if the zip on the site no longer matches the skill folder.
+**The zip never goes stale.** `python deploy/build_skill_zip.py` rebuilds it the same way every time (sorted files, fixed dates), and stage 4 runs it with `--check`, which fails the build if the zip no longer matches the skill folder.

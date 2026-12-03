@@ -85,6 +85,8 @@ jobs:
         run: python3 tests/check_site.py site
       - name: Check the server setup script
         run: bash -n deploy/setup-vps.sh
+      - name: The downloadable skill zip matches the skill
+        run: python3 deploy/build_skill_zip.py --check
 
   package:
     name: "5. Package, SBOM, signature"

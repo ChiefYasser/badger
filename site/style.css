@@ -259,7 +259,10 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 .install h3 { margin-top: 10px; font-size: 32px; letter-spacing: -.02em; }
 .install-copy > p:not(.install-kicker) { margin-top: 14px; color: var(--muted); }
 .install code { font: .9em var(--mono); }
-.install .button.dark { display: inline-block; margin-top: 26px; background: var(--ink); color: #fff; }
+.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 26px; }
+.install .button.dark { display: inline-block; background: var(--ink); color: #fff; }
+.install-link { font-weight: 500; color: var(--ink); }
+.install-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .install .button.dark:hover { background: #000; }
 .install-note { font-size: 14px; }
 .install-cmds { display: grid; gap: 14px; min-width: 0; }
