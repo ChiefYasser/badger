@@ -254,25 +254,32 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 .fine { margin-top: 12px; font-size: 12px; line-height: 1.45; color: #8e8e93; }
 
 /* ---------------------------------------------------------------- install */
-.install { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 48px; align-items: start; margin-top: 40px; padding-top: 56px; border-top: 1px solid var(--rule); }
-.install-note a, footer a { text-decoration: underline; text-underline-offset: 2px; }
+.installs { margin-top: 96px; padding-top: 64px; border-top: 1px solid var(--rule); }
+.installs-head { max-width: 640px; margin: 0 auto 40px; text-align: center; }
 .install-kicker { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.install h3 { margin-top: 10px; font-size: 32px; letter-spacing: -.02em; }
-.install-copy > p:not(.install-kicker) { margin-top: 14px; color: var(--muted); }
-.install code { font: .9em var(--mono); }
-.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 26px; }
-.install .button.dark { display: inline-block; background: var(--ink); color: #fff; }
-.install-link { font-weight: 500; color: var(--ink); }
-.install-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.install .button.dark:hover { background: #000; }
-.install-note { font-size: 14px; }
-.install-cmds { display: grid; gap: 14px; min-width: 0; }
+.installs-head h3 { margin-top: 10px; font-size: 32px; letter-spacing: -.02em; }
+.installs-head p:last-child { margin-top: 12px; color: var(--muted); }
+.installs a:not(.button) { text-decoration: underline; text-underline-offset: 2px; }
+.installs code { font: .92em var(--mono); }
+.install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
+.install-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 28px; border: 1px solid var(--rule); border-radius: 20px; background: var(--white); }
+.install-card h4 { font-size: 22px; letter-spacing: -.01em; }
+.install-card h4 code { font-size: 1em; }
+.install-what { color: var(--muted); font-size: 15px; }
+.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 6px 0 4px; }
+.installs .button.dark { display: inline-block; background: var(--ink); color: #fff; }
+.installs .button.dark:hover { background: #000; }
+.installs .install-link { font-weight: 500; color: var(--ink); text-decoration: none; }
+.installs .install-link:hover { text-decoration: underline; }
+.install-then { margin-top: auto; padding-top: 4px; font-size: 14px; color: var(--muted); }
 .cmd { background: #111113; color: #f5f5f7; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; overflow: hidden; }
-.cmd-bar { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; border-bottom: 1px solid rgba(255, 255, 255, .08); font: 12px var(--mono); color: #a1a1aa; }
-.cmd-bar button { font: 12px var(--mono); color: #f5f5f7; padding: 4px 12px; border-radius: 980px; border: 1px solid rgba(255, 255, 255, .16); transition: background .25s var(--spring); }
+.cmd-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 14px; border-bottom: 1px solid rgba(255, 255, 255, .08); font: 12px var(--mono); color: #a1a1aa; }
+.cmd-bar button { flex: none; font: 12px var(--mono); color: #f5f5f7; padding: 4px 12px; border-radius: 980px; border: 1px solid rgba(255, 255, 255, .16); transition: background .25s var(--spring); }
 .cmd-bar button:hover { background: rgba(255, 255, 255, .08); }
-.cmd pre { padding: 14px 16px; font: 12.5px/1.75 var(--mono); letter-spacing: 0; overflow-x: auto; }
-@media (max-width: 1060px) { .install { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+/* Long commands wrap instead of scrolling; Copy still copies the original lines. */
+.cmd pre { padding: 12px 14px; font: 12px/1.7 var(--mono); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+footer a { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 900px) { .install-grid { grid-template-columns: minmax(0, 1fr); } .install-card { padding: 22px; } }
 
 @media (max-width: 1180px) { .split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 734px) {
