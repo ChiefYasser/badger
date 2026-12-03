@@ -17,7 +17,7 @@
     nginx_site: /etc/nginx/sites-available/zz-badger
     nginx_backup: /var/backups/zz-badger.before-k3s
     # The commit the signed image in files/website.yaml was built from (its version.txt).
-    website_version: "4cec306166dbefa0d4fa53fd306836aeed8bb00e"
+    website_version: "105c481d603ce633777a9f3dce060a25d9ac0d0b"
 
   tasks:
     # ------------------------------------------------------------ before: read only

@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: nginx
-          image: ghcr.io/chiefyasser/badger-site@sha256:c647de8a004558ea62f47dcc00cd30939c67d59d004804631e377514ad53e429
+          image: ghcr.io/chiefyasser/badger-site@sha256:ce8903203b6c4900dbaaf098f4445ddc89534299710eaf08cfbbdd13bc7ab674
           ports:
             - name: http
               containerPort: 8080
