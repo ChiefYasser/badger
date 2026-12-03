@@ -269,4 +269,29 @@
       });
     });
   }
+
+  // Provenance strip: the commit and the server that answered, read live, never assumed.
+  var prov = document.querySelector("[data-provenance]");
+  if (prov && window.fetch) {
+    fetch("version.txt", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) { throw new Error("no version"); }
+      var served = r.headers.get("x-served-by");
+      return r.text().then(function (text) { return { sha: text.trim(), served: served }; });
+    }).then(function (info) {
+      if (!/^[0-9a-f]{40}$/.test(info.sha)) { throw new Error("bad version"); }
+      var link = prov.querySelector("[data-prov-commit]");
+      link.textContent = info.sha.slice(0, 7);
+      link.href = "https://github.com/ChiefYasser/badger/commit/" + info.sha;
+      var k3s = info.served === "badger-k3s";
+      prov.querySelector("[data-prov-served]").textContent = k3s ? "served by k3s" : "served by " + (info.served || "the fallback server");
+      // Signed image and Kyverno admission are only true when the cluster answered.
+      Array.prototype.forEach.call(prov.querySelectorAll("[data-prov-k3s]"), function (el) { el.hidden = !k3s; });
+      prov.hidden = false;
+    }).catch(function () {
+      prov.classList.add("preview");
+      prov.querySelector("[data-prov-state]").textContent = "preview: not the live server";
+      Array.prototype.forEach.call(prov.querySelectorAll(".wrap > span:not(.prov-dot):not([data-prov-state]), .wrap > .sep"), function (el) { el.hidden = true; });
+      prov.hidden = false;
+    });
+  }
 })();

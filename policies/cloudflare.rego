@@ -11,11 +11,20 @@ setting_value(id) := value if {
 	value := block.value
 }
 
-deny contains "ssl mode must be set to strict" if not setting_value("ssl") == "strict"
+deny contains msg if {
+	not setting_value("ssl") == "strict"
+	msg := "ssl mode must be set to strict"
+}
 
-deny contains "minimum TLS version must be 1.2 or higher" if not setting_value("min_tls_version") in {"1.2", "1.3"}
+deny contains msg if {
+	not setting_value("min_tls_version") in {"1.2", "1.3"}
+	msg := "minimum TLS version must be 1.2 or higher"
+}
 
-deny contains "always_use_https must be on" if not setting_value("always_use_https") == "on"
+deny contains msg if {
+	not setting_value("always_use_https") == "on"
+	msg := "always_use_https must be on"
+}
 
 rules contains rule if {
 	some blocks in input.resource.cloudflare_ruleset
