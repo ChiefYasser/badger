@@ -1,0 +1,9 @@
+# The sample project in examples/ contains deliberately fake credentials for the audit skill to find.
+title = "BADGER gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Deliberately insecure sample project"
+paths = ['''examples/vulnerable-app/''']
