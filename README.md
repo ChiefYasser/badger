@@ -467,10 +467,14 @@ The second skill is built like the first: three plain files in `.claude/skills/b
 | File | Role |
 |---|---|
 | `SKILL.md` | makes the `/badger-iso27001` command, the rules and the steps: map the project, reuse `audit.md` if `/badger-audit` already ran, assess each control, write `compliance.md` |
-| `controls.md` | the Annex A controls a repository can give evidence for (10 organisational, 21 technological), with the evidence to look for, and the controls that are never assessable from code |
+| `controls.md` | all 93 Annex A controls, in two lists per theme: the 63 a repository can give evidence for, with the evidence to look for, and the 30 it cannot, each with the reason why |
 | `template.md` | the exact layout of `compliance.md`: summary by status, each control with its evidence, what is missing and the next step |
 
-Each control gets one status: **COVERED** (clear evidence, cited as `file:line`), **PARTIAL** (part of the control is missing, and the report says which), **MISSING** (the control applies and there is no evidence) or **NOT ASSESSABLE** (a repository cannot prove it: people controls 6.1 to 6.8, physical controls 7.1 to 7.14, and organisational controls that need signed documents or interviews).
+Each control gets one status: **COVERED** (clear evidence, cited as `file:line`), **PARTIAL** (part of the control is missing, and the report says which), **MISSING** (the control applies and there is no evidence) or **NOT ASSESSABLE** (a repository cannot prove or disprove it).
+
+**Every one of the 93 controls is in the report.** Dismissing a theme in one line is what makes a compliance report useless, so `controls.md` goes through Annex A control by control: 37 organisational, 8 people, 14 physical, 34 technological. 63 have evidence to look for in a repository and get a status. The remaining 30 are reported NOT ASSESSABLE **with the reason for that control**, not with a blanket note about the theme. The summary adds up to 93 or a control was skipped.
+
+The split is not by theme, because the themes are not that clean. Two people controls can be evidenced in code (6.7 remote working, from the VPN and SSH configuration, and 6.8 event reporting, from the reporting channel and the alert routing), and one physical control can be partly evidenced (7.10 storage media, from encryption at rest declared in infrastructure code). In the other direction, nine organisational controls cannot be evidenced from code at all, because they need signed agreements, attestations or an independent reviewer's report.
 
 The honest limits are part of the skill. It never writes that a project is compliant or certified, because only an accredited body can certify an organisation's ISMS, not a repository. A document that only states an intention, such as a training plan, is cited as a lead but does not make a control COVERED.
 
@@ -520,3 +524,35 @@ nothing. None of the three is decorative.
 Only running the skill does, and that is a manual check, written up with its output. The pipeline
 proves the skill is well formed, still says what it promises, and still has something real to be
 pointed at.
+
+### 27. The ISO 27001 skill is checked against the whole of Annex A
+
+A compliance skill that quietly covers a third of the standard reads as if it covered all of it.
+`tests/check_skill_iso27001.py` makes that impossible to do by accident. It runs in stage 4 and
+checks seven things:
+
+| What it checks | Why |
+|---|---|
+| All 93 Annex A controls appear in `controls.md`, once each, and no invented number | this is the skill's whole claim: 37 organisational, 8 people, 14 physical, 34 technological |
+| Every row carries either evidence to look for or a reason it cannot be assessed, both long enough to be usable | a row with an empty third column is a control that was counted but not thought about |
+| Each section's declared count matches the rows it holds, no control sits in both lists, and the two lists add up to 93 | the headings say 28, 9, 2, 6, 1, 13, 32 and 2; the test recounts them |
+| `SKILL.md`, `template.md`, `README.md` and `site/index.html` all state the same 93, 63 and 30 | four of those are maintained by hand. Before this test, the website said 31 controls while the skill covered 31 and the README said "10 organisational, 21 technological". A count in prose goes stale silently |
+| `examples/iso-evidence/` takes a position on every one of the 63 assessable controls: evidence, or a declared gap with a reason | so the fixture cannot fall behind a control added to `controls.md` |
+| Every cited piece of evidence is still in the file and still contains the marker that was cited | the fixture is the demonstration; a moved line makes it a lie |
+| Gitleaks, Semgrep and Trivy all exclude the folder | precautionary here, unlike the audit sample: exposed, this fixture passes all three (0 leaks, 0 Semgrep findings, 0 Trivy misconfigurations), which is the point of a project meant to show good practice. The exclusion is asserted so that a future addition to `examples/` cannot quietly turn stage 1 or 2 red |
+
+**The sample project.** `examples/iso-evidence/` is a small service that carries real evidence for 41
+controls (pinned actions, least-privilege CI permissions, `CODEOWNERS`, TLS 1.2 minimum, an
+encrypted volume with a rotated key, a non-root read-only container, a deny-by-default
+`NetworkPolicy`, two replicas, chrony, a forced SSH command, narrow sudoers, scrypt with a per-user
+salt, TOTP with replay protection, parameterised queries, a runbook, a tested restore) and
+deliberately carries none for 22 others (no SBOM, no classification, no logging or monitoring
+configuration, no retention, no architecture document). Those 22 must come back MISSING. Running
+`/badger-iso27001 examples/iso-evidence` is the demonstration; the file
+[`examples/iso-evidence/expected.json`](examples/iso-evidence/expected.json) says what is there and
+what is not.
+
+**What this does not claim.** It does not claim the skill reaches the right status for each control.
+That is judgement, and it is checked by reading the report. What the pipeline guarantees is that the
+skill addresses all 93 controls, that nothing is dismissed in bulk, that every number the project
+prints about itself is the real one, and that the fixture it is shown on is intact.

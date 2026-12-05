@@ -1,0 +1,78 @@
+---
+# What every orders host gets before it serves traffic.
+- name: Harden the orders hosts
+  hosts: orders
+  become: true
+  tasks:
+    # One time source, so the logs of two hosts can be read side by side.
+    - name: "Install chrony"
+      ansible.builtin.apt:
+        name: chrony=4.3-2build1
+        state: present
+        update_cache: true
+
+    - name: "Point chrony at the internal time servers"
+      ansible.builtin.copy:
+        dest: /etc/chrony/chrony.conf
+        mode: "0644"
+        content: |
+          server time1.internal.example.test iburst
+          server time2.internal.example.test iburst
+          makestep 1.0 3
+      notify: Restart chrony
+
+    # Remote access is a key with a forced command, reached over the VPN. No password, no shell.
+    - name: "Only key authentication, and only from the VPN range"
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-orders.conf
+        mode: "0644"
+        content: |
+          PasswordAuthentication no
+          PermitRootLogin no
+          KbdInteractiveAuthentication no
+          AllowUsers orders-ops
+          ListenAddress 10.80.0.1
+      notify: Restart ssh
+
+    - name: "Give the deploy key a single allowed command"
+      ansible.builtin.copy:
+        dest: /home/orders-deploy/.ssh/authorized_keys
+        owner: orders-deploy
+        mode: "0600"
+        content: |
+          command="/usr/local/bin/orders-release",no-agent-forwarding,no-port-forwarding,no-pty,no-X11-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPlaceholderKeyForTheSampleProjectOnly deploy@ci
+
+    - name: "Bring up the WireGuard tunnel the operators connect through"
+      ansible.builtin.template:
+        src: wg0.conf.j2
+        dest: /etc/wireguard/wg0.conf
+        mode: "0600"
+
+    # sudo is a short, named list, not a blanket grant.
+    - name: "Narrow what the operators may run as root"
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/orders-ops
+        mode: "0440"
+        validate: /usr/sbin/visudo -csf %s
+        content: |
+          orders-ops ALL=(root) NOPASSWD: /bin/systemctl restart orders, /bin/systemctl status orders
+          Defaults:orders-ops !authenticate, log_output
+
+    - name: "Remove the shells and tools an attacker would reach for"
+      ansible.builtin.apt:
+        name:
+          - netcat-openbsd
+          - telnet
+          - tcpdump
+        state: absent
+
+  handlers:
+    - name: Restart chrony
+      ansible.builtin.service:
+        name: chrony
+        state: restarted
+
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
