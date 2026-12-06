@@ -148,7 +148,7 @@ jobs:
         run: |
           (cd release && sha256sum -c SHA256SUMS)
           mkdir www && tar -C www -xzf release/badger-site.tar.gz
-          docker run -d --name staging -p 8088:80 -v "$PWD/www:/usr/share/nginx/html:ro" nginx:1.29-alpine
+          docker run -d --name staging -p 8088:80 -v "$PWD/www:/usr/share/nginx/html:ro" nginx:1.30.8-alpine
           sleep 3
           curl -fsS http://127.0.0.1:8088/ | grep -q "<title>BADGER"
           for f in style.css app.js hero.js assets/hero.mp4 assets/mark.png; do curl -fsS -o /dev/null "http://127.0.0.1:8088/$f"; done
@@ -181,13 +181,26 @@ jobs:
           OWNER="$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
           echo "IMAGE=ghcr.io/$OWNER/badger-site" >> "$GITHUB_ENV"
           docker build -f deploy/Dockerfile -t "ghcr.io/$OWNER/badger-site:$GITHUB_SHA" image
+      - name: Scan the image before it is pushed or signed (Trivy)
+        run: |
+          for i in 1 2 3 4; do docker pull aquasec/trivy:0.67.2 && break; sleep $((i*10)); done
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:$GITHUB_SHA"
+      - name: Check the image runs as the cluster runs it (non-root, read-only, no privileges)
+        run: |
+          docker run -d --name smoke --read-only --tmpfs /tmp --user 101:101 --cap-drop ALL --security-opt no-new-privileges -p 8089:8080 "$IMAGE:$GITHUB_SHA"
+          sleep 3
+          docker exec smoke nginx -v
+          curl -fsS http://127.0.0.1:8089/ | grep -q "<title>BADGER"
+          test "$(curl -fsS http://127.0.0.1:8089/version.txt)" = "$GITHUB_SHA"
+          docker rm -f smoke
       - name: Push the image
         id: push
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
+          # GHCR sometimes answers "unknown blob" for a layer it has just received. A push is safe to repeat.
+          for i in 1 2 3 4; do docker push "$IMAGE:$GITHUB_SHA" && break; [ "$i" = 4 ] && exit 1; echo "push failed, retrying in $((i*15))s"; sleep $((i*15)); done
           DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
           echo "DIGEST_REF=$DIGEST" >> "$GITHUB_ENV"
           echo "digest=${DIGEST#*@}" >> "$GITHUB_OUTPUT"

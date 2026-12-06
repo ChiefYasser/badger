@@ -130,11 +130,9 @@ def infrastructure():
           text(516, 556, "Skills Catalog", 20, 700), text(516, 583, "Website", 20, 700)]
     s.append(arrow([(638, 391), (480, 391), (480, 496)]))
 
-    s += [box(670, 468, 612, 160), text(976, 494, "Security and Observability", 18, 700)]
-    tools = [("vault", "Vault"), ("kyverno", "Kyverno"), ("prometheus", "Prometheus"), ("grafana", "Grafana"), ("loki", "Loki")]
-    for i, (name, label) in enumerate(tools):
-        x = 690 + i * 118
-        s += [logo(name, x + 23, 515, 62), text(x + 54, 606, label, 16)]
+    # Only what is built and running: Kyverno admission control. Vault and the monitoring stack are not shown.
+    s += [box(670, 468, 300, 160), text(820, 494, "Security", 18, 700)]
+    s += [logo("kyverno", 789, 515, 62), text(820, 606, "Kyverno", 16)]
 
     # on-premises
     s += [box(270, 745, 1060, 135, "#fff6ef", "#e8883a", 18, 2), logo("proxmox", 292, 752, 34),
@@ -184,7 +182,7 @@ GANTT = [
         ("VPS, k3s and Cloudflare", 2.5, 4, ["k3s", "cloudflare"]),
         ("Catalog website and deployment", 4, 5.5, ["nginx"]),
         ("Proxmox, WireGuard and backups", 4.5, 6, ["proxmox", "wireguard"]),
-        ("Vault, Kyverno and monitoring", 5, 6.3, ["vault", "kyverno", "grafana"]),
+        ("Kyverno admission control", 5, 6.3, ["kyverno"]),
     ]),
     ("Validation", "#d98a12", [
         ("End-to-end tests and security audit", 5.5, 7, []),
