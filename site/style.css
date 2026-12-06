@@ -482,6 +482,9 @@ footer a { text-decoration: underline; text-underline-offset: 2px; }
 .node svg { width: 30px; height: 30px; margin-bottom: 14px; color: #d2d2d7; }
 .node b { font-size: 15px; font-weight: 600; }
 .node small { font-size: 13px; color: #86868b; margin-top: 2px; }
+.node.planned { background: transparent; border: 1px dashed rgba(255, 255, 255, .22); opacity: .6; }
+.node.planned svg { color: #86868b; }
+.node em { font: normal 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #a1a1a6; margin-top: 10px; padding: 3px 8px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 980px; }
 .link { height: 104px; position: relative; display: flex; align-items: center; justify-content: center; }
 .link::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: repeating-linear-gradient(rgba(255, 255, 255, .55) 0 6px, transparent 6px 12px); background-size: 1px 12px; animation: flow 1s linear infinite; }
 .link::after { content: ""; position: absolute; left: calc(50% - 2px); top: 0; width: 5px; height: 5px; border-radius: 50%; background: #fff; animation: packet 2.4s var(--spring) infinite; }
