@@ -580,3 +580,41 @@ What exists and works:
 ![The scheduled backup job in Proxmox](docs/screenshots/19-proxmox-backup-job.png)
 
 The screenshots were taken on 12 January 2026.
+## Testing the skills
+
+### 29. A skill is markdown, so the pipeline tests its contract
+
+A skill is not a program: it is markdown that an agent reads, and its report depends on the model
+that reads it. A pipeline cannot compare that report to an expected answer and stay honest. What a
+pipeline **can** check is the contract around it, and stages 3 and 4 now do.
+
+**Stage 3, the rules.** `tests/skill_manifest.py` describes each skill in `.claude/skills/` as JSON
+(its name, description, files, the files `SKILL.md` links to, and any script it ships). Conftest then
+judges that manifest against `policies/skills.rego`, in the `badger.skills` namespace, exactly as it
+already judges the workflows and the Terraform. Eight rules: a skill has a name and a description,
+the name matches its folder, the description says when to use the skill and stays under 1024
+characters, every file `SKILL.md` links to exists, no file is shipped that `SKILL.md` never reads,
+and no script pipes a download into a shell. `conftest verify` runs the rules' own unit tests from
+`policies/skills_test.rego`.
+
+**Stage 4, the tests.** `tests/check_skills.py` checks what the rules cannot:
+
+| What it checks | Why |
+|---|---|
+| Each `SKILL.md` still carries its safety rules, word for word (`Read only`, never printing a secret in full, never claiming a project is secure, never certifying) | the website and this README promise them; an edit that drops one must fail the build, not ship |
+| Each `SKILL.md` stays under 12 KB | it is loaded in full every time the skill is used, unlike `checklist.md` and `controls.md`, which are read on demand |
+| `examples/vulnerable-app/` still holds all eight planted flaws, at the line `expected.json` announces | the fixture is what makes the skills demonstrable; if it rots, nothing proves the audit finds anything |
+| Gitleaks, Semgrep and Trivy all still exclude that folder | it is insecure on purpose, so a missing exclusion turns stage 1 or 2 red for the wrong reason |
+
+**The sample project.** `examples/vulnerable-app/` is a small Python API with eight flaws planted on
+purpose: a token at `config/settings.py:42`, `PyYAML==5.1` at `requirements.txt:3`, a SQL injection
+at `api/users.py:47`, and five more listed in
+[`examples/vulnerable-app/expected.json`](examples/vulnerable-app/expected.json). Each exclusion was
+measured in both directions: with the folder exposed Gitleaks reports 1 leak, Semgrep 5 findings and
+Trivy 4 vulnerabilities (3 critical, 1 high), and with the exclusions in place all three report
+nothing. None of the three is decorative.
+
+**What this does not claim.** These tests do not prove that `/badger-audit` finds the eight flaws.
+Only running the skill does, and that is a manual check, written up with its output. The pipeline
+proves the skill is well formed, still says what it promises, and still has something real to be
+pointed at.

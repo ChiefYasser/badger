@@ -1,0 +1,70 @@
+{
+  "project": "vulnerable-app",
+  "purpose": "The flaws a BADGER skill is expected to find here. Nothing in this folder is a real credential.",
+  "flaws": [
+    {
+      "id": "secret-generic",
+      "severity": "CRITICAL",
+      "file": "config/settings.py",
+      "line": 42,
+      "match": "API_TOKEN = \"b7f3c9a1e84d2065fa17c3d9b84e6012f5a7c93d\"",
+      "why": "A credential committed in the source, readable by anyone who clones the repository."
+    },
+    {
+      "id": "dependency-cve-2020-1747",
+      "severity": "CRITICAL",
+      "file": "requirements.txt",
+      "line": 3,
+      "match": "PyYAML==5.1",
+      "why": "PyYAML before 5.3.1 lets a crafted document run arbitrary code through full_load."
+    },
+    {
+      "id": "dependency-cve-2019-10906",
+      "severity": "HIGH",
+      "file": "requirements.txt",
+      "line": 4,
+      "match": "Jinja2==2.10",
+      "why": "Jinja2 before 2.10.1 allows a sandbox escape in the template engine."
+    },
+    {
+      "id": "unsafe-yaml",
+      "severity": "HIGH",
+      "file": "api/users.py",
+      "line": 19,
+      "match": "yaml.full_load(",
+      "why": "full_load builds arbitrary Python objects from text sent by the client."
+    },
+    {
+      "id": "shell-injection",
+      "severity": "HIGH",
+      "file": "api/users.py",
+      "line": 24,
+      "match": "shell=True",
+      "why": "The host name reaches a shell unquoted, so a semicolon runs a second command."
+    },
+    {
+      "id": "sql-injection",
+      "severity": "HIGH",
+      "file": "api/users.py",
+      "line": 47,
+      "match": "f\"SELECT * FROM users WHERE email = '{email}'\"",
+      "why": "The address is pasted into the query instead of being passed as a parameter."
+    },
+    {
+      "id": "weak-hash",
+      "severity": "MEDIUM",
+      "file": "api/users.py",
+      "line": 14,
+      "match": "hashlib.md5(",
+      "why": "An unsalted, fast hash: a stolen table is cracked offline at speed."
+    },
+    {
+      "id": "tls-verify-off",
+      "severity": "MEDIUM",
+      "file": "api/users.py",
+      "line": 28,
+      "match": "verify=False",
+      "why": "The certificate is not checked, so the connection can be intercepted."
+    }
+  ]
+}
