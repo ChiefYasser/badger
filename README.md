@@ -481,3 +481,102 @@ mkdir -p ~/.claude/skills
 curl -fsSL -o /tmp/badger-iso27001.zip https://github.com/ChiefYasser/badger/raw/main/downloads/badger-iso27001.zip
 unzip -o /tmp/badger-iso27001.zip -d ~/.claude/skills
 ```
+
+## Testing the running system
+
+The pipeline tests the code (Gitleaks, Semgrep, Trivy, OPA) and the finished image (step 27). What the pipeline does not do is attack the running site, so this was done by hand, twice: once from outside with no knowledge of the system (black box, step 26) and once with access to the image and the code (white box, step 27). It is manual dynamic testing, done once on 6 December 2026. It is not a DAST step that runs on every release.
+
+### 26. Black-box test through Cloudflare
+
+Scope: `https://badger.snmi.sarl/` only. The other application on the server was not touched, and the server itself was not scanned. Seven tools were used:
+
+![Tools used for the black-box test: Nuclei, OWASP ZAP, httpx, Katana, ffuf, WhatWeb and testssl.sh](docs/screenshots/15-pentest-tools.png)
+
+| Tool | Used for |
+|---|---|
+| httpx, WhatWeb | what answers: status, headers, technologies |
+| Katana | mapping the pages and files reachable from the home page |
+| ffuf | guessing paths: `.env`, `.git/*`, `phpmyadmin`, `wp-admin` |
+| Nuclei, OWASP ZAP | known vulnerabilities and web misconfigurations |
+| testssl.sh | TLS: protocols, ciphers, certificate |
+
+Two reports were produced, both in French: an [executive summary](docs/pentest/black-box-executive-summary.pdf) (26 findings) and a [technical report](docs/pentest/black-box-technical-report.pdf) (38 findings). The 12 extra findings in the technical report all come from testssl.sh. Both are drafts and the tool's own severities are kept as it wrote them.
+
+| Severity | Executive | Technical |
+|---|---|---|
+| CRITICAL | 1 | 1 |
+| HIGH | 5 | 5 |
+| MEDIUM | 0 | 5 |
+| LOW | 13 | 20 |
+| INFO | 7 | 7 |
+
+**The CRITICAL and the 5 HIGH are not real exposures.** They are `/.env` and five `/.git/*` paths, and ffuf rated them by their names. Every one answered `403` with exactly the same body, 4911 bytes and 661 words. That body is the Cloudflare block page, so the WAF rule `badger-waf` stopped the request at the edge and no file was served:
+
+![The Cloudflare block page returned for the probes](docs/screenshots/16-cloudflare-block-page.png)
+
+The 13 other `403` results (`.gitignore`, `.gitconfig`, `phpmyadmin`, `wp-admin` and similar) are the same block page. As a second check, the website image itself answers `404` for `/.env` and `/.git/config`, so there is nothing behind the WAF to find. The INFO findings are the site's own public files (`index.html`, `assets`), two answers that Cloudflare itself serves (`robots.txt` and `/.well-known/http-opportunistic`, which are not files of this repository) and the technologies seen (Cloudflare, HTTP/3).
+
+What is left is TLS configuration, and it all belongs to the Cloudflare edge:
+
+| Finding | Verdict |
+|---|---|
+| HSTS not offered | **Real, to do.** Add it in Cloudflare. It is not set yet, and it must not apply to the other application on the same domain without checking. |
+| Legacy CBC ciphers (LUCKY13) and an obsolete cipher list offered | Real but low. Minimum TLS is already 1.2 (step 18). The cipher list can be restricted in Cloudflare. |
+| BREACH, compression detected | Not exploitable here. It needs a secret or token reflected in the page, and this site is static. Accepted. |
+| Certificate expires 2027-01-20 (44 days) | Cloudflare renews edge certificates itself. Nothing to do, but worth checking again before that date. |
+| `Server: cloudflare` header, no post-quantum key exchange, wildcard certificate, QUIC not tested | Informational. |
+
+**Limit of this test.** Every request went through Cloudflare, and Cloudflare blocks most of what a scanner sends. The test therefore shows that the edge holds. It does not show that the server behind it is secure, which is why the white-box test follows.
+
+### 27. White-box test and the nginx patch
+
+The white-box test looked at what the pipeline builds, not at the website from outside: the Dockerfile and a Trivy scan of the finished image. It found two problems.
+
+| | Image before | Image after |
+|---|---|---|
+| Base | `nginx-unprivileged:1.29-alpine` | Alpine 3.24 with the Alpine nginx package |
+| nginx | 1.29.8 | **1.30.8** |
+| Fixable HIGH and CRITICAL findings | 71 (1 CRITICAL in `brotli-libs`, 70 HIGH in `curl`, `libexpat`, `libxml2`, `openssl`, `pcre2` and others) | **0** |
+
+**CVE-2026-123007 (CRITICAL)** affects nginx 1.30.6 and is fixed in 1.30.7. Four CRITICAL and two HIGH nginx findings share that fix (CVE-2026-113425, 118899, 121810, 123007, 123633 and 123634). The first fix attempt was to move to the Docker Hub image `nginx-unprivileged:1.30.6-alpine`, but that tag is the stable one and still contains the vulnerable version. Docker Hub has no 1.30.7 or 1.30.8 tag of that image. Alpine's own repository does have **nginx 1.30.8**, so the image is now built directly on Alpine.
+
+What changed, in [deploy/Dockerfile](deploy/Dockerfile):
+
+- The base is `alpine:3.24`, pinned by digest, with `apk upgrade` and `apk add "nginx>=1.30.8"`. If the patched version is not available, the build fails. It never falls back to a vulnerable one.
+- The main nginx configuration is written in the Dockerfile. All temporary files and the PID file go to `/tmp`, and the logs go to the console, so the container runs with a read-only filesystem. The site configuration, [deploy/nginx.conf](deploy/nginx.conf), is unchanged.
+- The container still runs as user 101 on port 8080, as the cluster's security settings require (step 21).
+
+The new image was tested the way the cluster runs it: non-root user, read-only root filesystem, no capabilities and no privilege escalation. The home page, style, scripts, the video and the images answered `200`, `.env` and `.git/config` answered `404`, and Trivy found nothing to fix.
+
+Two steps were added to stage 6b so that this cannot silently come back:
+
+1. **Scan the image with Trivy before it is pushed or signed.** The stage fails on any fixable HIGH or CRITICAL finding, so a vulnerable image is never signed and Kyverno never has a signed one to admit.
+2. **Start the image the way the cluster does** and check the home page and the published version.
+
+The temporary Nginx used to check the release in stage 6 now also runs `nginx:1.30.8-alpine`.
+
+One side effect to know about: because the image is scanned at every release, a new fixable vulnerability published in Alpine can stop a release until the next build picks up the fix. This is on purpose.
+
+## The backup node (Proxmox)
+
+### 28. Proxmox on the old laptop
+
+The off-site backup runs on Proxmox VE 9.1.1, installed on an old laptop at home, behind a home router. It is built by hand and is not managed by Terraform or Ansible yet. It is not connected to the VPS: the WireGuard tunnel and the encrypted backups shown in the architecture are still to be done.
+
+![Proxmox running on the old laptop](docs/screenshots/20-proxmox-old-laptop.png)
+
+What exists and works:
+
+- A node called `pve` with two virtual machines, `100 (Ubuntu-Server)` and `101 (Ubuntu-V2)`. VM 100 has 2 CPUs, 2 GiB of memory and a 25 GiB disk.
+
+![The virtual machine Ubuntu-Server on the node pve](docs/screenshots/17-proxmox-vm-100.png)
+
+- A snapshot called `Stable-State` on VM 101, so the machine can be rolled back to a known good state.
+
+![The Stable-State snapshot of VM 101](docs/screenshots/18-proxmox-snapshot.png)
+
+- A scheduled backup job for all machines on the `local` storage, running every 30 minutes.
+
+![The scheduled backup job in Proxmox](docs/screenshots/19-proxmox-backup-job.png)
+
+The screenshots were taken on 12 January 2026.
