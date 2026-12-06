@@ -182,7 +182,7 @@ GANTT = [
         ("VPS, k3s and Cloudflare", 2.5, 4, ["k3s", "cloudflare"]),
         ("Catalog website and deployment", 4, 5.5, ["nginx"]),
         ("Proxmox, WireGuard and backups", 4.5, 6, ["proxmox", "wireguard"]),
-        ("Vault, Kyverno and monitoring", 5, 6.3, ["vault", "kyverno", "grafana"]),
+        ("Kyverno admission control", 5, 6.3, ["kyverno"]),
     ]),
     ("Validation", "#d98a12", [
         ("End-to-end tests and security audit", 5.5, 7, []),
