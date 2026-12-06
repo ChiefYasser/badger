@@ -189,7 +189,8 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
+          # GHCR sometimes answers "unknown blob" for a layer it has just received. A push is safe to repeat.
+          for i in 1 2 3 4; do docker push "$IMAGE:$GITHUB_SHA" && break; [ "$i" = 4 ] && exit 1; echo "push failed, retrying in $((i*15))s"; sleep $((i*15)); done
           DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
           echo "DIGEST_REF=$DIGEST" >> "$GITHUB_ENV"
           echo "digest=${DIGEST#*@}" >> "$GITHUB_OUTPUT"
