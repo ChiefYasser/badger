@@ -36,9 +36,23 @@ and were deliberately not run.
 
 ## Branch `feat/iso27001-coverage`: the ISO 27001 skill covers all of Annex A
 
-`/badger-iso27001` is the skill I own. It listed 31 of the 93 Annex A controls and dismissed the
-other 62 in a single paragraph. A report that silently covers a third of a standard reads as if it
-covered all of it, and that is the first question a jury or an auditor asks.
+`/badger-iso27001` is the skill I own. Counted exactly, the previous `controls.md` did this:
+
+| | Controls |
+|---|---|
+| Assessed one by one, in a table | 31 |
+| Swept into the "Always NOT ASSESSABLE" paragraph (people 6.1 to 6.8, physical 7.1 to 7.14, the remaining organisational) | 49 |
+| Never mentioned at all, in neither the tables nor the paragraph | 13 |
+| **Addressed in some way** | **80 of 93** |
+
+So it was not "31 covered and 62 ignored". It assessed 31, dismissed 49 as groups, and lost 13:
+8.1, 8.3, 8.6, 8.10, 8.11, 8.14, 8.17, 8.18, 8.19, 8.21, 8.23, 8.30 and 8.34. All thirteen are
+technological, and all but two of them can be evidenced from a repository, which is why they are
+the part that mattered most.
+
+Two problems, then. A blanket paragraph is not an assessment, and three of the controls it swept
+away (6.7, 6.8 and 7.10) can in fact be evidenced in code. And a standard cannot be half present in
+a file that claims to cover it.
 
 `controls.md` now goes through Annex A control by control. **63 controls** have evidence to look for
 in a repository. The remaining **30** are reported NOT ASSESSABLE with the reason for that control,

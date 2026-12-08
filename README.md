@@ -625,9 +625,13 @@ pointed at.
 
 ### 30. The ISO 27001 skill is checked against the whole of Annex A
 
-A compliance skill that quietly covers a third of the standard reads as if it covered all of it.
-`tests/check_skill_iso27001.py` makes that impossible to do by accident. It runs in stage 4 and
-checks seven things:
+The previous `controls.md` assessed 31 controls one by one, swept 49 more into a single "always not
+assessable" paragraph, and never mentioned the remaining 13 at all: 8.1, 8.3, 8.6, 8.10, 8.11,
+8.14, 8.17, 8.18, 8.19, 8.21, 8.23, 8.30 and 8.34, every one of them technological. Nothing in the
+repository could have caught that, because nothing counted.
+
+`tests/check_skill_iso27001.py` makes it impossible to lose a control by accident. It runs in
+stage 4 and checks seven things:
 
 | What it checks | Why |
 |---|---|
