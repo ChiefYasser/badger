@@ -16,9 +16,10 @@ of the assessed folder.
   `compliance.md`.
 - **Evidence or nothing.** A control is COVERED or PARTIAL only if you can cite a file (and a line
   when it helps) that shows it. Never infer a control from a folder name or a README promise alone.
-- **Honest limits.** A repository cannot prove most organisational, people and physical controls
-  (training, background checks, locked doors, signed contracts). Mark them NOT ASSESSABLE, never
-  COVERED and never MISSING.
+- **Honest limits.** 30 of the 93 controls cannot be proven or disproven from a repository
+  (background checks, training attendance, locked doors, signed agreements, an independent review).
+  [controls.md](controls.md) names each one and why. Mark those NOT ASSESSABLE with that reason,
+  never COVERED and never MISSING.
 - **No certification.** Never write that the project is "compliant" or "certified". This is a gap
   assessment: only an accredited certification body can certify an organisation, and it certifies
   the organisation's ISMS, not a repository.
@@ -51,8 +52,16 @@ again.
 
 ### 3. Assess each control
 
-Go through every control of [controls.md](controls.md). For each one, look for the evidence it
-lists, open the files you cite, and give it a status with the scale above.
+[controls.md](controls.md) holds all 93 controls in two lists per theme.
+
+- **The 63 assessable controls.** Look for the evidence the row lists, open every file you cite, and
+  give the control a status with the scale above. A control with no evidence is MISSING, not absent
+  from the report.
+- **The 30 controls that are not assessable.** Report each one as NOT ASSESSABLE with the reason
+  from its row. Do not look for evidence and do not leave them out.
+
+Assess them in order, theme by theme. The report covers 37 organisational, 8 people, 14 physical and
+34 technological controls: 93 in total, and the summary must add up to 93.
 
 ### 4. Write `compliance.md`
 

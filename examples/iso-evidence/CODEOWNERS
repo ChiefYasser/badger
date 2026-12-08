@@ -1,0 +1,7 @@
+# The owners of this service. A change needs an approval from someone in this list,
+# and the author of a change cannot be the one who approves it.
+
+*                       @orders-team
+/infra/                 @platform-team
+/.github/workflows/     @platform-team
+/app/auth.py            @security-team @orders-team

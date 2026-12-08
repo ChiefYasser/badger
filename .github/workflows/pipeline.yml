@@ -95,6 +95,8 @@ jobs:
         run: bash -n deploy/setup-vps.sh
       - name: Skill tests (contract, safety rules, planted flaws)
         run: python3 tests/check_skills.py
+      - name: The ISO 27001 skill covers all 93 Annex A controls
+        run: python3 tests/check_skill_iso27001.py
       - name: The downloadable skill zip matches the skill
         run: python3 deploy/build_skill_zip.py --check
 

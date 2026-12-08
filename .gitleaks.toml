@@ -1,4 +1,5 @@
-# The sample project in examples/ contains deliberately fake credentials for the audit skill to find.
+# The sample projects in examples/ carry deliberately fake credentials and keys for the skills to
+# work on. Nothing in them is real.
 title = "BADGER gitleaks config"
 
 [extend]
@@ -7,3 +8,7 @@ useDefault = true
 [[allowlists]]
 description = "Deliberately insecure sample project"
 paths = ['''examples/vulnerable-app/''']
+
+[[allowlists]]
+description = "Sample project with evidence for the ISO 27001 skill"
+paths = ['''examples/iso-evidence/''']

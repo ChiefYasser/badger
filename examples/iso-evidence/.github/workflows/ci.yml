@@ -1,0 +1,48 @@
+name: orders CI
+
+# Every change reaches production through this pipeline. Nothing is deployed from a laptop.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The workflow gets only what it needs. Nothing here may write to the repository.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to a full commit SHA, never to a moving tag.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Secret scan
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --no-banner /repo
+
+      - name: Static analysis
+        run: docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.140.0 semgrep scan --config p/default --error --metrics=off
+
+      - name: Dependency and image vulnerabilities, failing on HIGH and CRITICAL
+        run: docker run --rm -v "$PWD:/src" aquasec/trivy:0.67.2 fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 /src
+
+      - name: The infrastructure rules must hold
+        run: docker run --rm -v "$PWD:/project" openpolicyagent/conftest:v0.63.0 test --policy policies infra
+
+      - name: Unit and integration tests
+        run: python -m pytest -q
+
+  deploy:
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Production is a protected environment: it needs its own approval and its own credentials,
+    # which the build job above cannot read.
+    environment: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Roll out the signed image
+        run: ./deploy/rollout.sh

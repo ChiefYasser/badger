@@ -19,6 +19,7 @@ Date: <YYYY-MM-DD> · Assessed by: BADGER `/badger-iso27001`
 | PARTIAL | <n> |
 | MISSING | <n> |
 | NOT ASSESSABLE | <n> |
+| **Total** | **93** |
 
 <Two or three sentences: the strongest area, the biggest gap, and what to do first.>
 
@@ -30,15 +31,25 @@ Date: <YYYY-MM-DD> · Assessed by: BADGER `/badger-iso27001`
 **Missing:** <the part of the control that is not met, or "nothing">
 **Next step:** <one concrete action, for example "add Trivy to CI and fail on HIGH">
 
-<Repeat for every control of controls.md.>
+<Repeat for each of the 63 assessable controls of controls.md.>
 
 ## Not assessable from a repository
 
-| Theme | Controls | Why |
+The 30 controls a repository cannot prove or disprove, with the reason from `controls.md`. One line
+each, in control number order, so nothing is hidden behind a theme.
+
+| Control | Title | Why not |
 |---|---|---|
-| People | 6.1 to 6.8 | Need HR records and interviews |
-| Physical | 7.1 to 7.14 | Need a site visit |
-| Organisational | <numbers> | Need signed documents and interviews |
+| 5.4 | <title> | <reason from controls.md> |
+| <...> | <...> | <...> |
+
+| Theme | Assessed | Not assessable | Total |
+|---|---|---|---|
+| Organisational (5) | <n> | 9 | 37 |
+| People (6) | <n> | 6 | 8 |
+| Physical (7) | <n> | 13 | 14 |
+| Technological (8) | <n> | 2 | 34 |
+| **All** | **63** | **30** | **93** |
 
 ## Inputs
 
